@@ -34,3 +34,17 @@ For the top-risk ACs the plan NAMES its mutation targets: disable the
 guard/extraction at a stated `file:line`, the suite MUST go red, restore
 byte-identical (`git diff` empty), re-run green. This is the procedure that
 proved S9's fifth trap (19/20 green with the feature dead).
+
+## EC-V — live-boundary non-vacuity (smoke, Phase 6.8)
+
+Fixture-bound suites cannot see contract drift against the LIVING vault:
+INT-2 (main screen renders 0 of 32 projects — `projectRegistry.ts:53` expects
+flat `projects/*.md`, the vault migrated to `projects/<slug>/registry.md`) was
+invisible to all 706 green tests and surfaced only in the smoke. Second
+consecutive cycle in which 6.8 caught a suite-invisible defect (S9: SMOKE-1).
+
+Rule: the smoke checklist carries one EC-V row per screen — the screen shows
+>= 1 REAL record from the live vault, or the emptiness is itself explained.
+This is EC-N applied at the system boundary: an unexplained empty state on a
+resource the vault demonstrably populates is a FINDING even when every gate
+is green.

@@ -50,3 +50,18 @@ grow from retros.
       `matter.stringify` / `JSON.stringify` / `yaml.stringify` (or any serializer that re-emits the
       whole doc — they coerce/reflow untouched fields, e.g. `matter.stringify` turns a YAML date into
       a `Date` and reflows arrays). Grep the write path for `.stringify(`; a hit on the document = BLOCKER. [S5b-1 `matter.stringify`]
+
+## 10. Calibrated instruments + merge-falsified comments [RETRO-INT]
+
+- Every frozen grep/verification AC in the freeze ships its CAL pair
+  (`conventions/instrument-calibration.md`): a pasted run that FIRES on a
+  planted violation and a pasted run showing the clean state on the tree it
+  gates. Missing pair, or a target tree that diverged since authoring
+  (merge, large diff) without re-calibration = finding. Evidence: I-7 and
+  U-2 — two dead gates frozen across two consecutive freezes, the second
+  written WHILE fixing the first (e207fe5).
+- On merge cycles: comments asserting cardinality or uniqueness ("the only
+  file that…", "N agents") in conflicted or adjacent files are re-verified
+  against the UNION tree. A merge falsifies comments that were true on each
+  branch in isolation (`backend/src/routes/ayllu.ts:4` after 6f4ba83 — an
+  R-CUERPO trap aimed at every future reader).
