@@ -25,6 +25,7 @@ import { collectNodes, computeLayout, type GraphNodeKind, type LayoutPositions }
 import { GraphCanvas } from "../components/graph/GraphCanvas.js";
 import { NodeDetailPanel, type SelectedNodeDetail } from "../components/graph/NodeDetailPanel.js";
 import { PromptViewer } from "../components/graph/PromptViewer.js";
+import { AppShell } from "../components/AppShell.js";
 
 function parseNodeKey(key: string): { kind: GraphNodeKind; id: string } {
   const separatorIndex = key.indexOf(":");
@@ -201,26 +202,28 @@ export function Ayllu() {
   } = useAylluBoardState(data);
 
   return (
-    <div className="min-h-screen p-8 space-y-4" style={{ background: "var(--bg)", color: "var(--text)" }}>
-      <AylluHeader />
+    <AppShell activePath="/ayllu">
+      <div className="min-h-screen p-8 space-y-4" style={{ background: "var(--bg)", color: "var(--text)" }}>
+        <AylluHeader />
 
-      {isLoading && <AylluLoadingState />}
-      {isError && <AylluErrorState />}
+        {isLoading && <AylluLoadingState />}
+        {isError && <AylluErrorState />}
 
-      {data !== undefined && (
-        <AylluBoard
-          map={data}
-          positions={positions}
-          selectedKey={selectedKey}
-          selectedDetail={selectedDetail}
-          promptOpen={promptOpen}
-          onSelect={handleSelect}
-          onDragMove={handleDragMove}
-          onDeselect={() => setSelectedKey(null)}
-          onViewPrompt={() => setPromptOpen(true)}
-          onClosePrompt={() => setPromptOpen(false)}
-        />
-      )}
-    </div>
+        {data !== undefined && (
+          <AylluBoard
+            map={data}
+            positions={positions}
+            selectedKey={selectedKey}
+            selectedDetail={selectedDetail}
+            promptOpen={promptOpen}
+            onSelect={handleSelect}
+            onDragMove={handleDragMove}
+            onDeselect={() => setSelectedKey(null)}
+            onViewPrompt={() => setPromptOpen(true)}
+            onClosePrompt={() => setPromptOpen(false)}
+          />
+        )}
+      </div>
+    </AppShell>
   );
 }

@@ -1,16 +1,22 @@
 /**
  * App shell — bootstraps react-router-dom v6.
  * Routes:
- *   /          — Landing (health probe, keeps the arki-seeded check reachable)
- *   /showcase  — S12 design-system visual proof (Phase 6.8 smoke)
- *
- * Real screens (Monitor, Project Detail, Triage, Agents, Onboard) arrive via
- * subsequent /kuraka cycles starting with S1 (registry).
+ *   /                  — Landing (health probe)
+ *   /showcase          — S12 design-system visual proof (Phase 6.8 smoke)
+ *   /ayllu             — Ayllu (S9 agent map)
+ *   /projects          — ProjectsPage (S1 registry)
+ *   /projects/:name    — ProjectDetailShell (S2 project detail)
+ *   /triage            — TriagePage (S5a RETRO triage board)
+ *   /triage/:id        — TriageDetailPage (S5a doc detail)
  */
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Showcase } from "./routes/Showcase.js";
 import { Ayllu } from "./routes/Ayllu.js";
+import { ProjectsPage } from "./routes/ProjectsPage.js";
+import { ProjectDetailShell } from "./routes/ProjectDetailShell.js";
+import { TriagePage } from "./routes/TriagePage.js";
+import { TriageDetailPage } from "./routes/TriageDetailPage.js";
 
 interface Health {
   ok: boolean;
@@ -54,6 +60,12 @@ function Landing() {
         </Link>{" "}
         — mapa de agentes (S9)
       </p>
+      <p style={{ color: "var(--text-2)", marginTop: "0.5rem" }}>
+        <Link to="/projects" style={{ color: "var(--jade)" }}>
+          /projects
+        </Link>{" "}
+        — vault registry (S1)
+      </p>
       {isLoading && <p>checking backend…</p>}
       {isError && <p style={{ color: "var(--gov-project)" }}>backend unreachable</p>}
       {data && (
@@ -76,6 +88,10 @@ export function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/showcase" element={<Showcase />} />
         <Route path="/ayllu" element={<Ayllu />} />
+        <Route path="/projects" element={<ProjectsPage />} />
+        <Route path="/projects/:name" element={<ProjectDetailShell />} />
+        <Route path="/triage" element={<TriagePage />} />
+        <Route path="/triage/:id" element={<TriageDetailPage />} />
       </Routes>
     </BrowserRouter>
   );

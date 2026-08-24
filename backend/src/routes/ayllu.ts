@@ -19,7 +19,7 @@ import {
 // exported constant, never a locally re-declared regex.
 const IdParam = z.string().regex(AGENT_KEY_PATTERN);
 
-export function createAylluRouter(vaultRoot: string): Router {
+export function createAylluRouter({ vaultRoot }: { vaultRoot: string }): Router {
   const router = Router();
 
   router.get("/ayllu/map", async (_req, res) => {

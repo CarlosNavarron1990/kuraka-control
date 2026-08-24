@@ -2,7 +2,7 @@
  * `ayllu` routes — HTTP wiring (AC 17-20). `supertest` is authorized but
  * cannot be installed (root-owned `node_modules`, PF-1 blocked) — this
  * file exercises the real HTTP layer via Node 22's global `fetch` against
- * `createAylluRouter(vaultRoot)` mounted on a throwaway `express()`
+ * `createAylluRouter({ vaultRoot })` mounted on a throwaway `express()`
  * instance on an ephemeral port (AC 23), with ZERO new dependencies.
  */
 import type { AddressInfo } from "node:net";
@@ -55,7 +55,7 @@ function rawGet(baseUrl: string, urlPath: string): Promise<{ status: number; bod
 async function startApp(vaultRoot: string): Promise<{ baseUrl: string; close: () => Promise<void> }> {
   const app = express();
   app.use(express.json());
-  app.use("/api", createAylluRouter(vaultRoot));
+  app.use("/api", createAylluRouter({ vaultRoot }));
   const server = app.listen(0);
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const { port } = server.address() as AddressInfo;

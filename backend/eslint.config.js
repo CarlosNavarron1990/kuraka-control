@@ -1,4 +1,4 @@
-// ESLint v9 flat config — TypeScript, Node (no DOM).
+// ESLint v9 flat config — TypeScript + Node (ESM backend, no React).
 // Uses typescript-eslint for .ts parsing (strict mode handled by tsc).
 import tseslint from "typescript-eslint";
 import globals from "globals";

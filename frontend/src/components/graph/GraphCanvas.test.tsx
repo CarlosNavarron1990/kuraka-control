@@ -9,6 +9,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement, ReactNode } from "react";
 import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AylluDoc } from "@kuraka-control/contracts";
 import { GraphCanvas } from "./GraphCanvas.js";
@@ -26,7 +27,14 @@ afterEach(() => {
 
 function renderWithQueryClient(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  // MemoryRouter: as of the integration cycle (INT-1), Ayllu wraps its content
+  // in <AppShell>, whose Sidebar/NavItem render react-router <Link>s — those
+  // throw outside a Router context. Inert for the non-Ayllu cases in this file.
+  return render(
+    <MemoryRouter>
+      <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+    </MemoryRouter>,
+  );
 }
 
 function queryClientWrapper({ children }: { children: ReactNode }) {
