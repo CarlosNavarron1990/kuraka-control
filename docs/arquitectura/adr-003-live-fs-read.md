@@ -1,6 +1,6 @@
 # ADR-003 — Live filesystem read strategy
 
-**Status:** accepted · **Date:** 2026-06-07
+**Status:** accepted · **Date:** 2026-06-07 · **Amended:** 2026-08-23 (catalog count is a rule, not the number 16 — see Amendment)
 
 ## Context
 The backend must read, **live on every request**, three filesystems (C2/C4):
@@ -40,8 +40,32 @@ failure; FR-2.3 "read live").
 - Cross-project aggregation (telemetry, dedup) is O(files) per request. Fine for
   v1; if the registry grows, add an in-memory index invalidated by the watcher
   (adr-004) — not before. Recorded as a future lever, not built now.
-- The 16-vs-13 agent question (open #2) is answered here: **agent catalog = 16**
-  files in `<vault>/agents/`; **budgeted = 13** in the `BUDGETS` dict. The 3
-  unbudgeted are the bootstrap/meta agents `amauta`, `arki`, `inti`. The UI count
-  source is unambiguous: catalog count from `agents/*.md`, budget bars only for
-  agents present in `BUDGETS`. See domain-model.md.
+- The 16-vs-13 agent question (open #2) is answered here **by rule, not by
+  number**: the **agent catalog is whatever `<vault>/agents/*.md` contains at
+  read time** (16 files when this ADR was drafted; 23 as of 2026-08-23);
+  **budgeted = the agents present in the `BUDGETS` dict**. The UI count source
+  is unambiguous: catalog count from `agents/*.md`, budget bars only for agents
+  present in `BUDGETS`. **No contract, schema, enum, or test may bake the
+  catalog count or the member list** — `AgentKey` in `packages/contracts` is an
+  open `z.string().regex(/^[a-z0-9_-]+$/)` (external, live-read vault
+  vocabulary), never a closed literal enum. See domain-model.md.
+
+## Amendment — 2026-08-23 (REQ-20260823-S9, user decision Q1)
+
+The original Consequences bullet recorded "**agent catalog = 16**" as if the
+number were part of the decision. It was a snapshot, and it went stale (the
+vault holds 23 agents today). The *rule* of this ADR — catalog count comes
+from `agents/*.md`, read live — survives unchanged; the baked number is
+removed above. Concretely:
+
+- `packages/contracts` `AgentKey` is widened from the closed 16-literal
+  `z.enum` to `z.string().regex(AGENT_KEY_PATTERN)` with
+  `AGENT_KEY_PATTERN = /^[a-z0-9_-]+$/` (basename-safe by construction).
+- App-owned route vocabulary (e.g. `AylluDocKind = "agent"|"skill"|"command"`)
+  stays a closed `z.enum` — the open-string rule applies only to vocabulary
+  the vault owns (LL-008 precedent, REQ-20260704 §10.8).
+- Any future test or schema that hardcodes today's counts (23/28/14) repeats
+  the same defect and is a review BLOCKER.
+
+Amended by the Phase 3 architect review of REQ-20260823-S9
+(`docs/process/schemas/SCHEMA-FROZEN-REQ-20260823-S9.md`).

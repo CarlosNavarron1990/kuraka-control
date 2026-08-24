@@ -80,6 +80,62 @@ describe("edge extraction, dedupe, self-loop exclusion (AC 6-8, S2.9-12)", () =>
 
     fs.rmSync(vaultRoot, { recursive: true, force: true });
   });
+
+  /**
+   * PHASE 6 COVERAGE FIX — isolates S2.9 and S2.10. The test above pairs a
+   * "Receives from" marker on one agent with a "Delivers to" marker on
+   * another agent referencing the SAME pair, so both extraction paths
+   * (ayllu-map.ts:153 and :154) independently produce the identical
+   * {from:"agent-b",to:"agent-a"} edge. If either `marker(body, "...")`
+   * call were completely broken (wrong label string, swapped call site),
+   * the surviving direction alone still yields that one edge after dedupe
+   * — the combined test cannot tell "both directions work" from "only one
+   * does." These two tests use a target agent with NO reciprocal marker,
+   * so each direction is the ONLY possible source of its edge.
+   */
+  it("S2.9 (isolated) — 'Receives from' alone produces {from: referenced, to: self} with no reciprocal marker on the other side", async () => {
+    const vaultRoot = mkVault();
+    writeMd(
+      vaultRoot,
+      "agents",
+      "recv-only",
+      "---\nname: recv-only\ndescription: x\nmodel: sonnet\nskills: []\n---\n\n**Receives from:** `recv-target`\n",
+    );
+    writeMd(
+      vaultRoot,
+      "agents",
+      "recv-target",
+      "---\nname: recv-target\ndescription: x\nmodel: sonnet\nskills: []\n---\n\nno markers here\n",
+    );
+
+    const map = await buildAylluMap(vaultRoot);
+
+    expect(map.edges).toEqual([{ from: "recv-target", to: "recv-only" }]);
+
+    fs.rmSync(vaultRoot, { recursive: true, force: true });
+  });
+
+  it("S2.10 (isolated) — 'Delivers to' alone produces {from: self, to: referenced} with no reciprocal marker on the other side", async () => {
+    const vaultRoot = mkVault();
+    writeMd(
+      vaultRoot,
+      "agents",
+      "deliver-only",
+      "---\nname: deliver-only\ndescription: x\nmodel: sonnet\nskills: []\n---\n\n**Delivers to:** `deliver-target`\n",
+    );
+    writeMd(
+      vaultRoot,
+      "agents",
+      "deliver-target",
+      "---\nname: deliver-target\ndescription: x\nmodel: sonnet\nskills: []\n---\n\nno markers here\n",
+    );
+
+    const map = await buildAylluMap(vaultRoot);
+
+    expect(map.edges).toEqual([{ from: "deliver-only", to: "deliver-target" }]);
+
+    fs.rmSync(vaultRoot, { recursive: true, force: true });
+  });
 });
 
 describe("phase extraction (AC 9, S2.13-15)", () => {

@@ -1,0 +1,320 @@
+{
+  "req": "REQ-20260823-S9-ayllu-map",
+  "branch": "feat/s12-design-system",
+  "baseline_git_head": "92317ac",
+  "baseline_migration_head": null,
+  "_note_migration": "No database in this project (kuraka.config.yaml has no migrations_root). N/A by design.",
+  "phase_3_9": {
+    "run_at": "2026-08-23T17:10:00",
+    "run_by": "orchestrator (deterministic, 0 subagent tokens)",
+    "gates_measured": 6,
+    "results": [
+      {
+        "gate": "npm -w backend run lint",
+        "exit": 2,
+        "verdict": "DEAD GATE",
+        "detail": "ESLint 9.39.4 reports it cannot find an eslint.config file in backend/. Cannot ever return green. frontend/eslint.config.js exists; backend/ has none."
+      },
+      {
+        "gate": "npm -w backend run typecheck",
+        "exit": 0,
+        "verdict": "GREEN",
+        "detail": "tsc --noEmit clean."
+      },
+      {
+        "gate": "npm -w backend run test",
+        "exit": 1,
+        "verdict": "FALSE RED",
+        "detail": "Reported 'Test Files 1 passed (1)' and 'Tests 2 passed (2)', then EACCES writing node_modules/.vite/vitest/results.json. Exit 1 with zero failing tests."
+      },
+      {
+        "gate": "npm -w frontend run lint",
+        "exit": 0,
+        "verdict": "GREEN",
+        "detail": "eslint src clean."
+      },
+      {
+        "gate": "npm -w frontend run typecheck",
+        "exit": 0,
+        "verdict": "GREEN",
+        "detail": "tsc --noEmit clean."
+      },
+      {
+        "gate": "npm -w frontend run test",
+        "exit": 1,
+        "verdict": "FALSE RED",
+        "detail": "Reported 'Test Files 1 passed (1)' and 'Tests 1 passed (1)', then EACCES writing node_modules/.vite/vitest/results.json. Exit 1 with zero failing tests."
+      }
+    ],
+    "baseline_red": [],
+    "baseline_red_note": "ZERO tests fail. All 3 existing tests pass (backend 2, frontend 1). The two exit-1 test gates are INFRASTRUCTURE false-reds, not test failures. Do not attribute them to any story.",
+    "baseline_green": "3 tests passing across 2 files (backend/tests/health.test.ts has 2, frontend/tests/smoke.test.ts has 1); backend and frontend typecheck clean; frontend lint clean. Measured 2026-08-23 at git 92317ac.",
+    "blockers_before_phase_4": [
+      {
+        "id": "PF-1",
+        "severity": "BLOCKER",
+        "title": "node_modules owned by root:staff - vitest cannot write its cache, both test gates false-red",
+        "evidence": "ls -ld node_modules shows drwxr-xr-x root staff, dated Aug 11 23:24. Counting root-owned entries under each tree gives 13950 at the repo root, 4 under backend, 27 under frontend. Write probe: touch backend/node_modules/.vite/vitest/.probe returned 'Permission denied'. Current user is xmn (uid 501).",
+        "cause": "A sudo npm install on 2026-08-11 23:24 created the whole tree as root.",
+        "impact": "Every Phase 4 story gate on test_cmd reads red regardless of the code. Also blocks any npm install this cycle needs.",
+        "fix": "Requires sudo - USER ACTION. Either chown -R the three node_modules trees to xmn:staff, or rm -rf them and re-run npm install as xmn.",
+        "status": "PARTIALLY MITIGATED - gates unblocked via --no-cache; npm install still blocked. See pf1_workaround."
+      },
+      {
+        "id": "PF-2",
+        "severity": "BLOCKER",
+        "title": "backend lint is a dead gate (no eslint.config.js)",
+        "evidence": "The backend lint gate exits 2 with the message that ESLint could not find an eslint.config file. Searching the repo at depth 2 for eslint.config.* returns only ./frontend/eslint.config.js.",
+        "impact": "rules/17 T7: a gate that can never be green is not a gate. Phase 4a cannot honour its declared lint check.",
+        "fix": "Mirror frontend/eslint.config.js into backend/ (flat config, typescript-eslint, node globals). Routes through backend-developer in Phase 4a as story S0 - the orchestrator must not write under backend/.",
+        "status": "RESOLVED by S9-0 (commit c000e7f). Verified live: lints 3 files, exits 1 on a real violation."
+      },
+      {
+        "id": "PF-3",
+        "severity": "BLOCKER (for the 6.8 build gate only)",
+        "title": "npm run build exits 2 - packages/contracts/dist is root-owned, tsc cannot write it",
+        "evidence": "npm run build -> exit 2, three TS5033 EACCES errors writing dist/index.d.ts, index.js, index.js.map. ls -ld packages/contracts/dist -> drwxr-xr-x root staff, Aug 11 23:24.",
+        "attribution": "PRE-EXISTING, same root cause as PF-1 (the 2026-08-11 sudo npm install), 12 days before this cycle. NOT caused by S9. The stale dist still contains the OLD 16-literal AgentKey enum, proving it has not been rebuilt since.",
+        "why_it_never_surfaced": "packages/contracts' exports map points at src/index.ts, so dev and test need no build step (documented in CLAUDE.md). Only a production build touches dist/.",
+        "impact": "Phase 6.7 was skipped on the basis that 'make build' folds into the 6.8 gate. That gate cannot pass until this clears.",
+        "fix": "Same chown as PF-1, extended to packages/contracts/dist. USER ACTION (requires sudo).",
+        "status": "OPEN - awaiting user"
+      }
+    ]
+  },
+  "phases_completed": [
+    "1",
+    "3.9",
+    "2",
+    "2.5",
+    "3",
+    "4a",
+    "4b",
+    "5.5"
+  ],
+  "phases_skipped": [
+    {
+      "phase": "6.5 E2E",
+      "reason": "No Playwright harness exists anywhere in the repo (a find for playwright* returns nothing; it is absent from all 3 package.json files). Standing one up is its own story. Coverage moves to the 6.8 runtime smoke via the Playwright MCP browser. User-approved 2026-08-23."
+    },
+    {
+      "phase": "6.7 Deployment",
+      "reason": "v1 production is 'make start' on localhost; no Docker, nginx or CI to verify. 'make build' folded into the 6.8 gate. User-approved 2026-08-23."
+    }
+  ],
+  "out_of_scope_followups": [
+    {
+      "id": "FU-1",
+      "title": "kuraka.lock drift",
+      "detail": "The lock says kuraka_version 0.3.4 and mounted_at 2026-06-07; .claude/.kuraka-mount-manifest.json says suite_version 1.1.0. Root cause is in the VAULT: mount --update does not rewrite the lock. User decided 2026-08-23: out of S9 scope, follow-up to the vault. The consumer of the datum is S2 (drift indicator), not S9."
+    }
+  ],
+  "budget_events": [
+    {
+      "phase": "2",
+      "agent": "story-refiner",
+      "tokens": 181707,
+      "ratio_vs_target_ceiling": 1.82,
+      "t0_band": ">1.5x - WARN + cause written to checkpoint before next invocation",
+      "cause": "Digest defect: top-level JSON keys of kuraka-map.py were supplied, per-record field shapes were not, but the stories had to mirror them in zod schemas. Agent read the reference script to avoid inventing field names.",
+      "not_the_cause": "Re-pasted context. 4,432 tokens/tool-use over 41 tool uses is a LOW ratio; T10's detector does not fire.",
+      "value_returned": "Surfaced the skillLinks {skill,agent,kind} vs {from,to} discrepancy and resolved the REQ's internal 404/400 contradiction.",
+      "corrective_action": "Field shapes pre-extracted into digest section L before Phase 2.5 and 3.",
+      "rule_gap_for_retro": "rules/17 T1.1 has no checklist item for field-level shapes of an external reference implementation. Propose T1.1(f)."
+    },
+    {
+      "phase": "2.5",
+      "agent": "test-engineer",
+      "tokens": 158171,
+      "ratio_vs_target_ceiling": 1.58,
+      "t0_band": ">1.5x - WARN + cause written to checkpoint before next invocation",
+      "cause": "Context ingestion, not exploration. T10 detector fires (17,574 tokens/tool-use over 9 tool uses).",
+      "root_cause_upstream": "Phase 2 story verbosity. rules/17 T4 targets <=100-line stories; S9-2 is 394 lines. The ~1,700-line mandated read set is the bill.",
+      "compounding_risk": "Phase 3 must read the same set and will pay the same tax. Orchestrator mitigated by pre-resolving the env question and by pointing Phase 3 at specific sections rather than whole files.",
+      "rule_gap_for_retro": "The per-phase budget model attributes a verbosity tax to the CONSUMING phase, not the PRODUCING one. Two consecutive >1.5x events (2 and 2.5) trace to a single upstream cause."
+    },
+    {
+      "phase": "3",
+      "agent": "architect-reviewer",
+      "tokens": 143883,
+      "ratio_vs_target_ceiling": 1.8,
+      "t0_band": ">1.5x - WARN + cause written to checkpoint",
+      "under_investigate_line": true,
+      "cause": "Genuine work (live containment probe, verification greps, 291-line freeze, ADR amendment) plus the same upstream artifact-verbosity tax as Phase 2.5.",
+      "note": "THIRD consecutive >1.5x event. All three trace to one root cause: artifact verbosity vs rules/17 T4's <=100-line story target."
+    }
+  ],
+  "story_cut": {
+    "S9-0": {
+      "title": "Unblock backend lint gate (PF-2)",
+      "acs": 5,
+      "complexity": "S",
+      "must_be_first": true
+    },
+    "S9-1": {
+      "title": "Contracts: Ayllu schemas + AgentKey widening",
+      "acs": 14,
+      "complexity": "S"
+    },
+    "S9-2": {
+      "title": "Backend: map service + routes + containment",
+      "acs": 26,
+      "complexity": "L"
+    },
+    "S9-3": {
+      "title": "Frontend: /ayllu graph view",
+      "acs": 20,
+      "complexity": "L"
+    },
+    "sequencing": "S9-0 -> S9-1 -> S9-2 -> S9-3, gates green in BOTH workspaces between stories (T6 posture)."
+  },
+  "new_dependency_blocked_by_PF1": {
+    "detail": "S9-2 authorizes adding supertest + @types/supertest to backend/package.json. npm install CANNOT run while node_modules is root-owned (PF-1). PF-1 must clear before S9-2 starts, or S9-2's HTTP-level tests need a different mechanism."
+  },
+  "defects_fixed_by_orchestrator": [
+    {
+      "id": "D-1",
+      "file": "docs/process/stories/REQ-20260823-S9-S2.md",
+      "issue": "Contained one RAW NUL byte (0x00) at line 163, inside a TypeScript sample that used NUL as a dedup-key delimiter. `file` reported the story as 'data' and grep treated it as BINARY -- silently returning ZERO matches instead of an error, a false negative of exactly the kind rule 19 R-CONTROL warns about.",
+      "fix": "Replaced the raw byte with the \\u0000 escape. Semantics preserved; file is now UTF-8 text and greppable. Verified: `grep -c supertest` now returns 2 where it previously returned nothing."
+    },
+    {
+      "id": "D-2",
+      "file": "backend/src/services/ayllu-map.ts (2) + backend/tests/aylluRepository.test.ts (1)",
+      "issue": "RAW NUL bytes (0x00) written into SOURCE, this time including production code, as a dedup-key delimiter and a test vector. `file` classified both as binary, so grep SILENTLY returned zero matches instead of erroring - the Phase 5 reviewer greps source and would have received false negatives. SECOND occurrence of this pattern this cycle (see D-1 in story S9-S2.md).",
+      "fix": "Routed to backend-developer as a surgical fix-run (orchestrator must not write under backend/). Replaced with \\x00 escapes. Verified 0 NUL remain, grep works, 48 tests still pass, and the live map output is byte-identical (the NUL was in the edge dedup key, so behaviour had to be re-proven).",
+      "retro_finding": "Recurring agent behaviour: when an agent needs a delimiter that cannot occur in the data, it writes a RAW control byte rather than an escape sequence. Cheap to prevent with a convention note; expensive to detect because the failure mode is a SILENT grep false-negative."
+    }
+  ],
+  "orchestrator_determinations": [
+    {
+      "id": "OD-1",
+      "question": "Is env.vaultRoot read live per access, or frozen at module import? (raised by Phase 2.5 as an unresolved testability risk)",
+      "method": "Runtime probe via npx tsx: set process.env.KURAKA_VAULT, import env.ts, capture vaultRoot, mutate process.env, re-import, compare.",
+      "result": "FROZEN AT FIRST IMPORT. Probe output: value read at import = /tmp/BEFORE-import; after mutation = /tmp/BEFORE-import; changed = false.",
+      "why_it_matters": "backend/src/config/env.ts:6-9 is a module-level `const` evaluated once; ESM caches the module. Therefore the 9 planned endpoint tests CANNOT use per-test process.env mutation - it is a no-op. This ELEVATES S9-2's 'vaultRoot is an explicit function parameter' from a testability preference to a HARD REQUIREMENT, and it must extend to the ROUTE layer (a router factory taking vaultRoot), not just services and repositories. Phase 3 must freeze this.",
+      "cost": "0 subagent tokens"
+    }
+  ],
+  "verified_claims": {
+    "packages_contracts_has_no_test_runner": "CONFIRMED - package.json has only build+typecheck scripts, zero vitest dependency, zero test files under packages/. S9-1 cannot have dedicated unit tests without new infrastructure. Note: root `npm test` therefore does not cover contracts at all.",
+    "seven_agent_colors_derive_from_vault_frontmatter": "CONFIRMED - each of the 7 has a `color:` key in its vault agents/*.md; 6 map to hexes already in tokens.css (verified exact match); only provider-contract-validator (teal) has no existing token, hence the authored #1fa8a0."
+  },
+  "open_observations_for_phase_3": [
+    {
+      "id": "OB-1",
+      "title": "Two components will resolve --ag-* tokens with different fallback behaviour",
+      "detail": "New GraphNode.tsx uses `var(--ag-${key}, var(--ag-default))`; existing AgentCard.tsx:26 uses bare `var(--ag-${key})` with no fallback, and S9-3 explicitly puts AgentCard.tsx OFF its authorized file set. No live defect today (Showcase passes only 6 keys, all within the original 16), but once S9-1 opens AgentKey to a string, AgentCard would render colourless for an unlisted agent. Architect call: accept the divergence, or authorize the one-line AgentCard change."
+    }
+  ],
+  "schema_frozen": {
+    "path": "docs/process/schemas/SCHEMA-FROZEN-REQ-20260823-S9.md",
+    "lines": 291,
+    "verdict": "APPROVED_WITH_MINOR",
+    "supersedes": "S9-2 ACs 1/17-19/21/23 (D5 router factory) and S9-1 AC 8/11 (AylluSkillLink keeps `kind`). Phase 4 implements from the FREEZE, not from story text, where they differ.",
+    "adr_amended": "docs/arquitectura/adr-003-live-fs-read.md - R-ESPEJO verified by orchestrator: body rewritten first (lines 43-49), header line 3 agrees, no contradiction."
+  },
+  "pf1_workaround": {
+    "found_by": "orchestrator, 0 subagent tokens",
+    "finding": "Passing `--no-cache` to vitest defeats PF-1's gate-blocking effect WITHOUT sudo. The EACCES was only vitest writing its results cache into the root-owned node_modules/.vite; with caching off there is nothing to write.",
+    "evidence": {
+      "backend_no_cache": "exit=0, Test Files 1 passed (1), Tests 2 passed (2), no EACCES",
+      "frontend_no_cache": "exit=0, Test Files 1 passed (1), Tests 1 passed (1), no EACCES",
+      "failability_proof_T7": "A deliberately failing test run from the scratchpad with --no-cache exits 1 ('Tests 1 failed (1)'). The gate goes BOTH green and red, so it is a LIVE gate, not a dead one."
+    },
+    "what_it_does_NOT_fix": "npm install is still blocked - node_modules remains root-owned. S9-2's supertest + @types/supertest cannot be installed, so the 9 HTTP-level endpoint tests remain blocked. The other 40 backend tests (including all 12 containment refusal vectors) do not need it.",
+    "cost": "Loses incremental test caching, so runs are slower. Acceptable at this suite size.",
+    "recommended": "The chown remains the ROOT-CAUSE fix and is still required for supertest. --no-cache is an interim unblock for gates only."
+  },
+  "hook_defects_for_retro": [
+    {
+      "id": "HD-1",
+      "hook": ".claude/hooks/gate_integrity.py",
+      "title": "Two false-positive sources blocked the orchestrator 4 times on non-gate work",
+      "defect_1": "`_has_pipe_after(cmd, idx+len(g))` scans to the END OF THE WHOLE COMMAND STRING, not to the statement boundary (`;`, `&&`, newline). A pipe in an unrelated LATER line trips a gate command on an earlier line.",
+      "defect_2": "It does not respect quoting. A `|` inside a quoted string counts as a shell pipe - e.g. `grep -E \"Tests |Test Files\"` (regex alternation), or a markdown table row naming a gate command inside a heredoc.",
+      "impact": "Blocked writing the digest, the checkpoint, and two diagnostic runs. Worked around WITHOUT the KURAKA_GATE_PIPE_OK override (never self-approved) by rewording docs and using `grep -e X -e Y` instead of alternation.",
+      "proposed_fix": "Stop the scan at the first unquoted `;`/`&&`/newline after the gate command, and skip `|` characters inside single/double quotes.",
+      "severity": "MEDIUM - the hook's core protection is correct and valuable; only its precision is wrong. Fail-closed on docs beats fail-open on gates."
+    }
+  ],
+  "stories_done": {
+    "S9-0": {
+      "commit": "c000e7f",
+      "gates": "6/6 exit 0",
+      "note": "PF-2 retired; lint gate proven live (exits 1 on a real violation)"
+    },
+    "S9-1": {
+      "commit": "c000e7f",
+      "gates": "6/6 exit 0",
+      "note": "AgentKey open string; 65/65 live basenames accepted, 13/13 attack vectors rejected against the real zod schema"
+    },
+    "S9-2": {
+      "commit": "bf4bd60",
+      "gates": "lint/typecheck/test all exit 0; 48 tests pass",
+      "note": "12 containment vectors + positive control; supertest avoided via express+listen(0)+fetch, so PF-1 blocked NOTHING in the end"
+    },
+    "S9-3": {
+      "commit": "5505bfa",
+      "gates": "all 6 exit 0; 71 tests total (48 backend + 23 frontend)",
+      "note": "24 --ag-* tokens, all 23 vault agents covered; D7 AgentCard fallback applied; AC-10 negative grep verified with positive control"
+    }
+  },
+  "baseline_git_head_after_4a": "c000e7f",
+  "followups_found_during_implementation": [
+    {
+      "id": "FU-2",
+      "title": "Unmatched /api/* routes return Express's HTML 404, not the uniform JSON error envelope",
+      "evidence": "Orchestrator probe: /api/nonexistent-route-xyz, /api/ayllu/nonexistent and /api/ayllu/doc/agent/../../etc/passwd all return content-type text/html. There is no JSON 404 fallback handler in backend/src/index.ts.",
+      "attribution": "PRE-EXISTING, not introduced by S9-2 - the control route /api/nonexistent-route-xyz behaves identically and predates this cycle. Violates conventions/api-contract.md ('Errors use the uniform envelope').",
+      "scope": "OUT of S9-2. Adding an app-level 404 handler would be a scope violation. Recommend a follow-up story.",
+      "security_note": "Not a leak - nothing is served, and the traversal is refused. The issue is contract uniformity for JSON clients."
+    },
+    {
+      "id": "FU-3",
+      "title": "readDoc never calls checkVaultRoot, so a missing vault root reads as 404 instead of 500",
+      "evidence": "Orchestrator probe: buildAylluMap('/tmp/definitely-not-a-vault-xyz-123') throws VaultUnreadableError('vault root not readable') -> 500 (correct, F-3). readDoc(same, 'agent', 'amauta') throws NotFoundError('not found: agent/amauta') -> 404. checkVaultRoot is DEFINED at aylluRepository.ts:31 but never called from readDoc.",
+      "attribution": "PRE-EXISTING, not a fix-run regression. Confirmed at commit bf4bd60: checkVaultRoot was already uncalled from readDoc, and the fix-run's diff changes only message text, no control flow.",
+      "why_it_matters": "A misconfigured KURAKA_VAULT makes EVERY doc request look like 'that document does not exist', masking server misconfiguration as a normal 404 - the same 'no silent failure' concern F-3 fixed for the map endpoint. The two endpoints are now inconsistent.",
+      "not_an_I2_conflict": "Invariant I-2 requires refusals to be indistinguishable AMONG doc-level outcomes within a valid vault. A missing vault ROOT is a different class - server misconfiguration, not a doc refusal.",
+      "fix": "Call checkVaultRoot(vaultRoot) at the top of readDoc. Two lines.",
+      "decision": "NOT fixed in this cycle - it is outside the reviewed finding set, and adding unreviewed changes at the review gate is scope creep. Surfaced to the user; recorded for the RETRO."
+    },
+    {
+      "id": "FU-4",
+      "title": "7 new no-console lint warnings from the intentional server-side error logging",
+      "evidence": "npm -w backend run lint -> exit 0, '7 problems (0 errors, 7 warnings)', all no-console on the console.error calls FIX 3 added.",
+      "context": "The project's own precedent (backend/src/index.ts) uses an inline '// eslint-disable-next-line no-console' for deliberate logging.",
+      "decision": "NOT fixed - lint exits 0 so no gate is broken, and a dedicated fix-run round-trip is not worth ~100K tokens for warnings. Fold into the next backend touch."
+    }
+  ],
+  "security_findings_open": [
+    {
+      "id": "SEC-1",
+      "severity": "LOW but violates FROZEN INVARIANT I-2",
+      "title": "404 refusal messages are distinguishable, enabling symlink-topology enumeration",
+      "evidence": "aylluRepository.ts:123 'not found:', :138 'escape refused:', :144 'symlink refused:' - all echoed verbatim by routes/ayllu.ts:71.",
+      "irony": "The step-5 comment directly above line 138 reads 'Never distinguishable from \"missing\"'. The comment asserts the property the body violates - a rule-19 R-CUERPO case in this cycle's own code.",
+      "fix": "Collapse all three NotFoundError messages to one uniform 'not found: ${kind}/${id}'. Keep the distinction server-side only.",
+      "decision": "FIX - it violates a frozen invariant, so it is a correctness issue against the freeze, not a matter of taste.",
+      "status": "FIXED and orchestrator-verified by reproduction"
+    },
+    {
+      "id": "SEC-2",
+      "severity": "LOW",
+      "title": "VaultUnreadableError messages embed absolute filesystem paths in 500 bodies",
+      "evidence": "aylluRepository.ts:36,39,56,125,135 e.g. 'cannot resolve: ${candidate}'; returned verbatim at routes/ayllu.ts:77.",
+      "fix": "Return a generic client message; move the path to a server-side log or the optional `detail` field.",
+      "decision": "FIX - same file, same fix-run as SEC-1, near-zero marginal cost.",
+      "status": "FIXED and orchestrator-verified by reproduction"
+    },
+    {
+      "id": "SEC-3",
+      "severity": "LOW",
+      "title": "doc endpoint reads whole file with no size bound",
+      "evidence": "aylluRepository.ts:64-66,148 readFileSync(...,'utf-8') then serialized into JSON `raw`. No statSync size check, no streaming, no cache (ADR-003).",
+      "contained_today": "Reads are pinned to the trusted vault's agents/skills/commands, all operator-authored.",
+      "decision": "DEFER to follow-up - must be revisited BEFORE any endpoint reads registered-project files (less trusted). Record in RETRO."
+    }
+  ]
+}
