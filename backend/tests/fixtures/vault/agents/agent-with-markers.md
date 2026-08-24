@@ -6,10 +6,12 @@ maxTurns: 42
 tools: [Read, Write]
 disallowedTools: NotebookEdit
 skills: [fixture-skill]
+memory: persistent
 ---
 
 You are a fixture agent used only by backend tests.
 
+**Phase:** 4
 **Receives from:** `agent-broken-ref`
 **Delivers to:** `agent-no-markers`
 

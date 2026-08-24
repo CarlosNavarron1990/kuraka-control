@@ -84,6 +84,32 @@ describe("checkVaultRoot", () => {
 
     fs.rmSync(vaultRoot, { recursive: true, force: true });
   });
+
+  it("FIX 3 — VaultUnreadableError messages are generic, never embed the absolute path", () => {
+    const missing = path.join(os.tmpdir(), `ayllu-missing-${Date.now()}`);
+    let missingMessage = "";
+    try {
+      checkVaultRoot(missing);
+    } catch (err) {
+      missingMessage = (err as Error).message;
+    }
+    expect(missingMessage).toBe("vault root not readable");
+    expect(missingMessage).not.toContain(missing);
+
+    const vaultRoot = mkVault();
+    const filePath = path.join(vaultRoot, "not-a-dir-2");
+    fs.writeFileSync(filePath, "x");
+    let notDirMessage = "";
+    try {
+      checkVaultRoot(filePath);
+    } catch (err) {
+      notDirMessage = (err as Error).message;
+    }
+    expect(notDirMessage).toBe("vault root not readable");
+    expect(notDirMessage).not.toContain(filePath);
+
+    fs.rmSync(vaultRoot, { recursive: true, force: true });
+  });
 });
 
 describe("readDoc — containment battery (AC 15-16)", () => {
@@ -154,6 +180,42 @@ describe("readDoc — containment battery (AC 15-16)", () => {
 
     expect(() => readDoc(vaultRoot, kind, id)).toThrow(expectedError);
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("FIX 2 — missing / escape-refused / symlink-refused all throw the same message shape, indistinguishable to a caller (invariant I-2)", () => {
+    const missing = (() => {
+      try {
+        readDoc(vaultRoot, "agent", "does-not-exist");
+      } catch (err) {
+        return (err as Error).message;
+      }
+      throw new Error("expected readDoc to throw");
+    })();
+    const escaped = (() => {
+      try {
+        readDoc(vaultRoot, "agent", "escape-symlink");
+      } catch (err) {
+        return (err as Error).message;
+      }
+      throw new Error("expected readDoc to throw");
+    })();
+    const symlinked = (() => {
+      try {
+        readDoc(vaultRoot, "agent", "same-dir-symlink");
+      } catch (err) {
+        return (err as Error).message;
+      }
+      throw new Error("expected readDoc to throw");
+    })();
+
+    expect(missing).toBe("not found: agent/does-not-exist");
+    expect(escaped).toBe("not found: agent/escape-symlink");
+    expect(symlinked).toBe("not found: agent/same-dir-symlink");
+    // Same template for every refusal path — no "escape refused"/"symlink refused" substring leaks.
+    for (const message of [missing, escaped, symlinked]) {
+      expect(message).toMatch(/^not found: agent\//);
+      expect(message).not.toMatch(/escape refused|symlink refused/);
+    }
   });
 
   it("S2.36 — happy path per kind: exact bytes, readFileSync called exactly once (positive control)", () => {

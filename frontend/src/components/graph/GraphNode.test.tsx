@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, cleanup } from "@testing-library/react";
+import { render, cleanup, fireEvent } from "@testing-library/react";
 import { GraphNode } from "./GraphNode.js";
 
 afterEach(cleanup);
@@ -80,5 +80,30 @@ describe("GraphNode", () => {
     dispatchPointer(button, "pointermove", { clientX: 130, clientY: 90, pointerId: 1 });
 
     expect(onDragMove).toHaveBeenCalledWith("agent:backend-developer", 40, 10);
+  });
+
+  it("FIX1 ArrowUp keydown nudges the node AND stops propagation so it never also reaches the canvas", () => {
+    const onDragMove = vi.fn();
+    const bubbledHandler = vi.fn();
+    const { getByRole } = render(
+      <div onKeyDown={bubbledHandler}>
+        <GraphNode
+          nodeKey="agent:backend-developer"
+          kind="agent"
+          label="backend-developer"
+          x={10}
+          y={20}
+          selected={false}
+          onSelect={() => {}}
+          onDragMove={onDragMove}
+        />
+      </div>,
+    );
+    const button = getByRole("button");
+
+    fireEvent.keyDown(button, { key: "ArrowUp" });
+
+    expect(onDragMove).toHaveBeenCalledWith("agent:backend-developer", 10, 8);
+    expect(bubbledHandler).not.toHaveBeenCalled();
   });
 });

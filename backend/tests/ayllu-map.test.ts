@@ -132,6 +132,29 @@ describe("phase extraction (AC 9, S2.13-15)", () => {
   });
 });
 
+describe("malformed frontmatter degrades to a minimal node (FIX 1)", () => {
+  it("one file with unparsable YAML frontmatter does not abort the build; both agents appear, the healthy one keeps its fields", async () => {
+    const vaultRoot = mkVault();
+    writeMd(
+      vaultRoot,
+      "agents",
+      "agent-healthy",
+      "---\nname: agent-healthy\ndescription: healthy agent\nmodel: sonnet\nskills: []\n---\n\n**Phase:** 4\n",
+    );
+    writeMd(vaultRoot, "agents", "agent-bad-yaml", "---\nname: bad\nfoo: [unclosed\n---\n\nbody\n");
+
+    const map = await buildAylluMap(vaultRoot);
+
+    expect(map.agents.map((a) => a.id).sort()).toEqual(["agent-bad-yaml", "agent-healthy"]);
+    const healthy = map.agents.find((a) => a.id === "agent-healthy");
+    expect(healthy).toMatchObject({ id: "agent-healthy", model: "sonnet", desc: "healthy agent", phase: "4" });
+    const bad = map.agents.find((a) => a.id === "agent-bad-yaml");
+    expect(bad).toMatchObject({ id: "agent-bad-yaml", model: "", desc: "", skills: [] });
+
+    fs.rmSync(vaultRoot, { recursive: true, force: true });
+  });
+});
+
 describe("static fixture vault — safe defaults, broken refs, command refs (AC 10-12, S2.16-17, S2.20)", () => {
   it("S2.16 — agent-no-markers.md yields a node, frontmatter skills, and ZERO edges sourced from it, never a throw", async () => {
     const map = await buildAylluMap(STATIC_FIXTURE_ROOT);

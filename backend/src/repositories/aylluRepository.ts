@@ -33,10 +33,12 @@ export function checkVaultRoot(vaultRoot: string): void {
   try {
     stat = fs.statSync(vaultRoot);
   } catch {
-    throw new VaultUnreadableError(`vault root not found: ${vaultRoot}`);
+    console.error(`vault root not found: ${vaultRoot}`);
+    throw new VaultUnreadableError("vault root not readable");
   }
   if (!stat.isDirectory()) {
-    throw new VaultUnreadableError(`vault root is not a directory: ${vaultRoot}`);
+    console.error(`vault root is not a directory: ${vaultRoot}`);
+    throw new VaultUnreadableError("vault root not readable");
   }
 }
 
@@ -53,7 +55,8 @@ function listMdIds(dir: string): string[] {
     entries = fs.readdirSync(dir, { withFileTypes: true });
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw new VaultUnreadableError(`cannot read directory: ${dir}`);
+    console.error(`cannot read directory: ${dir}`);
+    throw new VaultUnreadableError("cannot read directory");
   }
   return entries
     .filter((d) => !d.isSymbolicLink() && d.isFile() && d.name.endsWith(".md"))
@@ -122,26 +125,33 @@ export function readDoc(vaultRoot: string, kind: AylluDocKind, id: string): stri
     if ((err as NodeJS.ErrnoException).code === "ENOENT") {
       throw new NotFoundError(`not found: ${kind}/${id}`);
     }
-    throw new VaultUnreadableError(`cannot resolve: ${candidate}`);
+    console.error(`cannot resolve: ${candidate}`);
+    throw new VaultUnreadableError("cannot resolve document path");
   }
 
   // Step 5 — parent equality against the REAL kind directory (catches `..`
   // escapes past the regex AND a symlinked `.md` whose real target lives
-  // outside the kind directory). Never distinguishable from "missing".
+  // outside the kind directory). Never distinguishable from "missing" — both
+  // this and step 6 throw the exact same NotFoundError message as step 4
+  // (FIX 2 / invariant I-2): a caller must not be able to tell "missing"
+  // apart from "exists but refused" from the message alone.
   let realKindDir: string;
   try {
     realKindDir = fs.realpathSync(path.join(vaultRoot, kindDir));
   } catch {
-    throw new VaultUnreadableError(`cannot resolve kind dir: ${kindDir}`);
+    console.error(`cannot resolve kind dir: ${kindDir}`);
+    throw new VaultUnreadableError("cannot resolve kind directory");
   }
   if (path.dirname(real) !== realKindDir) {
-    throw new NotFoundError(`escape refused: ${kind}/${id}`);
+    console.error(`escape refused: ${kind}/${id}`);
+    throw new NotFoundError(`not found: ${kind}/${id}`);
   }
 
   // Step 6 — the candidate path itself must not be a symlink dirent
   // (redundant with step 5 in most cases, kept as its own explicit check).
   if (fs.lstatSync(candidate).isSymbolicLink()) {
-    throw new NotFoundError(`symlink refused: ${kind}/${id}`);
+    console.error(`symlink refused: ${kind}/${id}`);
+    throw new NotFoundError(`not found: ${kind}/${id}`);
   }
 
   // Step 7 — only now read.

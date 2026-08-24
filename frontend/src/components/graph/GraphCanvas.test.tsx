@@ -12,6 +12,7 @@ import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testin
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AylluDoc } from "@kuraka-control/contracts";
 import { GraphCanvas } from "./GraphCanvas.js";
+import { PromptViewer } from "./PromptViewer.js";
 import { Ayllu } from "../../routes/Ayllu.js";
 import { useAylluDoc, useAylluMap } from "../../api/ayllu.js";
 import { computeLayout } from "../../lib/graphLayout.js";
@@ -100,6 +101,46 @@ describe("GraphCanvas", () => {
       fireEvent.wheel(canvas, { deltaY: 100 });
     }
     expect(viewport.style.transform).toContain("scale(0.5)");
+  });
+
+  it("FIX1 an arrow keydown on a NODE leaves the canvas transform unchanged (node stops propagation)", () => {
+    const positions = computeLayout(AYLLU_MAP_FIXTURE);
+    render(
+      <GraphCanvas
+        map={AYLLU_MAP_FIXTURE}
+        positions={positions}
+        selectedKey={null}
+        onSelectNode={() => {}}
+        onDragMove={() => {}}
+      />,
+    );
+    const viewport = screen.getByTestId("graph-viewport");
+    const transformBefore = viewport.style.transform;
+    const node = screen.getAllByTestId("graph-node")[0]!;
+
+    fireEvent.keyDown(node, { key: "ArrowUp" });
+
+    expect(viewport.style.transform).toBe(transformBefore);
+  });
+
+  it("FIX1 an arrow keydown on the CANVAS itself still pans the viewport", () => {
+    const positions = computeLayout(AYLLU_MAP_FIXTURE);
+    render(
+      <GraphCanvas
+        map={AYLLU_MAP_FIXTURE}
+        positions={positions}
+        selectedKey={null}
+        onSelectNode={() => {}}
+        onDragMove={() => {}}
+      />,
+    );
+    const canvas = screen.getByRole("group");
+    const viewport = screen.getByTestId("graph-viewport");
+    const transformBefore = viewport.style.transform;
+
+    fireEvent.keyDown(canvas, { key: "ArrowUp" });
+
+    expect(viewport.style.transform).not.toBe(transformBefore);
   });
 
   it("S3.13 an empty-vault fixture renders an explicit empty state, not zero silently-blank nodes", () => {
@@ -226,5 +267,34 @@ describe("api/ayllu hooks (co-located — no dedicated api/ayllu.test.ts in the 
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual(doc);
+  });
+});
+
+describe("PromptViewer dialog contract (co-located — no dedicated PromptViewer.test.tsx in the authorized file set)", () => {
+  it("FIX2 is a proper modal dialog: aria-modal, and the close button holds focus after open", async () => {
+    const doc: AylluDoc = { kind: "agent", id: "backend-developer", raw: "# body" };
+    mockFetchJson(() => doc);
+    const { getByRole } = renderWithQueryClient(
+      <PromptViewer kind="agent" id="backend-developer" onClose={() => {}} />,
+    );
+
+    const dialog = getByRole("dialog");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+
+    const closeButton = await screen.findByRole("button", { name: "Cerrar prompt" });
+    await waitFor(() => expect(document.activeElement).toBe(closeButton));
+  });
+
+  it("FIX2 Escape invokes onClose", async () => {
+    const doc: AylluDoc = { kind: "agent", id: "backend-developer", raw: "# body" };
+    mockFetchJson(() => doc);
+    const onClose = vi.fn();
+    const { getByRole } = renderWithQueryClient(
+      <PromptViewer kind="agent" id="backend-developer" onClose={onClose} />,
+    );
+
+    fireEvent.keyDown(getByRole("dialog"), { key: "Escape" });
+
+    expect(onClose).toHaveBeenCalled();
   });
 });

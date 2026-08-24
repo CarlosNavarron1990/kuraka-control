@@ -24,7 +24,7 @@ export function useAylluMap(): UseQueryResult<AylluMap, Error> {
 }
 
 async function fetchAylluDoc(kind: AylluDocKind, id: string): Promise<AylluDoc> {
-  const response = await fetch(`/api/ayllu/doc/${kind}/${id}`);
+  const response = await fetch(`/api/ayllu/doc/${kind}/${encodeURIComponent(id)}`);
   if (!response.ok) {
     throw new Error(`GET /api/ayllu/doc/${kind}/${id} failed with status ${response.status}`);
   }

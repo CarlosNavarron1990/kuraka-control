@@ -69,18 +69,22 @@ export function GraphNode({ nodeKey, kind, label, agentKey, x, y, selected, onSe
       switch (event.key) {
         case "ArrowUp":
           event.preventDefault();
+          event.stopPropagation();
           onDragMove(nodeKey, x, y - NUDGE_STEP);
           break;
         case "ArrowDown":
           event.preventDefault();
+          event.stopPropagation();
           onDragMove(nodeKey, x, y + NUDGE_STEP);
           break;
         case "ArrowLeft":
           event.preventDefault();
+          event.stopPropagation();
           onDragMove(nodeKey, x - NUDGE_STEP, y);
           break;
         case "ArrowRight":
           event.preventDefault();
+          event.stopPropagation();
           onDragMove(nodeKey, x + NUDGE_STEP, y);
           break;
         default:

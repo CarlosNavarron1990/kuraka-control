@@ -91,6 +91,9 @@ describe("GET /api/ayllu/map — populated vault (S2.37)", () => {
       tools: "Read, Write",
       disallowed: "NotebookEdit",
       skills: ["fixture-skill"],
+      memory: "persistent",
+      desc: expect.any(String),
+      phase: expect.any(String),
     });
   });
 });

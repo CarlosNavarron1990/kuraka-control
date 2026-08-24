@@ -94,6 +94,30 @@ interface AgentParseResult {
   skillRefs: { skillId: string; kind: "preloaded" | "uses" }[];
 }
 
+/**
+ * FIX 1 — a malformed-frontmatter file must degrade to a minimal,
+ * edge-less node (same spirit as AC 10's marker-less safe default) rather
+ * than throw and abort the whole map build. Kept close to its one call
+ * site since it is only ever reached from `parseAgentFile`'s catch.
+ */
+function degradedAgent(id: string): AgentParseResult {
+  return {
+    agent: {
+      id,
+      model: "",
+      maxTurns: undefined,
+      tools: undefined,
+      disallowed: undefined,
+      memory: undefined,
+      skills: [],
+      desc: "",
+      phase: undefined,
+    },
+    rawEdges: [],
+    skillRefs: [],
+  };
+}
+
 /** AC 3, 4-11 — parse one agent file into its node + raw edges + skill refs. */
 function parseAgentFile(
   vaultRoot: string,
@@ -102,7 +126,13 @@ function parseAgentFile(
   skillIdSet: Set<string>,
 ): AgentParseResult {
   const raw = readAgentRaw(vaultRoot, id);
-  const { data, content: body } = matter(raw);
+  let data: unknown;
+  let body: string;
+  try {
+    ({ data, content: body } = matter(raw));
+  } catch {
+    return degradedAgent(id);
+  }
   const fm = data as Record<string, unknown>;
   const skills = normalizeSkills(fm.skills);
 
@@ -137,7 +167,12 @@ function parseAgentFile(
 /** AC 12 — skill frontmatter parsing. */
 function parseSkillFile(vaultRoot: string, id: string): AylluSkill {
   const raw = readSkillRaw(vaultRoot, id);
-  const { data } = matter(raw);
+  let data: unknown;
+  try {
+    ({ data } = matter(raw));
+  } catch {
+    return { id, desc: "", invocable: true, fork: false };
+  }
   const fm = data as Record<string, unknown>;
   const userInvocable = fm["user-invocable"];
   return {
@@ -156,7 +191,13 @@ function parseCommandFile(
   skillIdSet: Set<string>,
 ): AylluCommand {
   const raw = readCommandRaw(vaultRoot, id);
-  const { data, content: body } = matter(raw);
+  let data: unknown;
+  let body: string;
+  try {
+    ({ data, content: body } = matter(raw));
+  } catch {
+    return { id, desc: "", agents: [], skills: [] };
+  }
   const fm = data as Record<string, unknown>;
   return {
     id,

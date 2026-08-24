@@ -85,8 +85,79 @@ function NodeIndex({ map, onSelect }: { map: AylluMap; onSelect: (key: string) =
   );
 }
 
-export function Ayllu() {
-  const { data, isLoading, isError } = useAylluMap();
+function AylluHeader() {
+  return (
+    <header>
+      <h1 className="text-2xl font-bold" style={{ color: "var(--accent)" }}>
+        /ayllu — mapa de agentes
+      </h1>
+      <p className="mt-1 text-sm" style={{ color: "var(--text-2)" }}>
+        Arrastrá con el mouse o usá el teclado (Tab entre nodos, flechas para desplazar el lienzo, +/- para zoom). Los
+        cambios de posición no se guardan al recargar la página.
+      </p>
+    </header>
+  );
+}
+
+interface AylluBoardProps {
+  map: AylluMap;
+  positions: LayoutPositions;
+  selectedKey: string | null;
+  selectedDetail: SelectedNodeDetail | null;
+  promptOpen: boolean;
+  onSelect: (key: string) => void;
+  onDragMove: (key: string, x: number, y: number) => void;
+  onDeselect: () => void;
+  onViewPrompt: () => void;
+  onClosePrompt: () => void;
+}
+
+/** The loaded-state body: node index, canvas + detail panel, and the optional prompt modal. */
+function AylluBoard({
+  map,
+  positions,
+  selectedKey,
+  selectedDetail,
+  promptOpen,
+  onSelect,
+  onDragMove,
+  onDeselect,
+  onViewPrompt,
+  onClosePrompt,
+}: AylluBoardProps) {
+  return (
+    <>
+      <NodeIndex map={map} onSelect={onSelect} />
+
+      <div className="flex gap-4 items-start">
+        <div className="flex-1 h-[70vh]">
+          <GraphCanvas
+            map={map}
+            positions={positions}
+            selectedKey={selectedKey}
+            onSelectNode={onSelect}
+            onDragMove={onDragMove}
+          />
+        </div>
+
+        {selectedDetail !== null && (
+          <NodeDetailPanel node={selectedDetail} onClose={onDeselect} onViewPrompt={onViewPrompt} />
+        )}
+      </div>
+
+      {promptOpen && selectedDetail !== null && (
+        <PromptViewer kind={selectedDetail.kind} id={selectedDetail.id} onClose={onClosePrompt} />
+      )}
+    </>
+  );
+}
+
+/**
+ * Owns the board's local session state (positions/selection/prompt) and its
+ * derived `selectedDetail` — split out of `Ayllu()` so the route component
+ * itself stays under `max_function_loc` (Phase 5 FIX 3).
+ */
+function useAylluBoardState(data: AylluMap | undefined) {
   const [positions, setPositions] = useState<LayoutPositions>({});
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [promptOpen, setPromptOpen] = useState(false);
@@ -113,49 +184,42 @@ export function Ayllu() {
 
   const selectedDetail = data !== undefined && selectedKey !== null ? buildDetail(data, selectedKey) : null;
 
+  return { positions, selectedKey, promptOpen, selectedDetail, handleDragMove, handleSelect, setSelectedKey, setPromptOpen };
+}
+
+export function Ayllu() {
+  const { data, isLoading, isError } = useAylluMap();
+  const {
+    positions,
+    selectedKey,
+    promptOpen,
+    selectedDetail,
+    handleDragMove,
+    handleSelect,
+    setSelectedKey,
+    setPromptOpen,
+  } = useAylluBoardState(data);
+
   return (
     <div className="min-h-screen p-8 space-y-4" style={{ background: "var(--bg)", color: "var(--text)" }}>
-      <header>
-        <h1 className="text-2xl font-bold" style={{ color: "var(--accent)" }}>
-          /ayllu — mapa de agentes
-        </h1>
-        <p className="mt-1 text-sm" style={{ color: "var(--text-2)" }}>
-          Arrastrá con el mouse o usá el teclado (Tab entre nodos, flechas para desplazar el lienzo, +/- para
-          zoom). Los cambios de posición no se guardan al recargar la página.
-        </p>
-      </header>
+      <AylluHeader />
 
       {isLoading && <AylluLoadingState />}
       {isError && <AylluErrorState />}
 
       {data !== undefined && (
-        <>
-          <NodeIndex map={data} onSelect={handleSelect} />
-
-          <div className="flex gap-4 items-start">
-            <div className="flex-1 h-[70vh]">
-              <GraphCanvas
-                map={data}
-                positions={positions}
-                selectedKey={selectedKey}
-                onSelectNode={handleSelect}
-                onDragMove={handleDragMove}
-              />
-            </div>
-
-            {selectedDetail !== null && (
-              <NodeDetailPanel
-                node={selectedDetail}
-                onClose={() => setSelectedKey(null)}
-                onViewPrompt={() => setPromptOpen(true)}
-              />
-            )}
-          </div>
-
-          {promptOpen && selectedDetail !== null && (
-            <PromptViewer kind={selectedDetail.kind} id={selectedDetail.id} onClose={() => setPromptOpen(false)} />
-          )}
-        </>
+        <AylluBoard
+          map={data}
+          positions={positions}
+          selectedKey={selectedKey}
+          selectedDetail={selectedDetail}
+          promptOpen={promptOpen}
+          onSelect={handleSelect}
+          onDragMove={handleDragMove}
+          onDeselect={() => setSelectedKey(null)}
+          onViewPrompt={() => setPromptOpen(true)}
+          onClosePrompt={() => setPromptOpen(false)}
+        />
       )}
     </div>
   );

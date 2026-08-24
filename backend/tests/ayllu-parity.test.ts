@@ -14,7 +14,27 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { AylluEdge } from "@kuraka-control/contracts";
-import { buildAylluMap, dedupeEdges } from "../src/services/ayllu-map.js";
+import { buildAylluMap } from "../src/services/ayllu-map.js";
+
+/**
+ * FIX 4 — a test-local reimplementation of the dedupe/self-loop-exclusion
+ * projection, deliberately NOT importing the production `dedupeEdges`.
+ * Freeze §5 wants the reference-side projection isolated: if production
+ * `dedupeEdges` had a bug (e.g. wrongly dropping a class of edges), both
+ * sides would apply it identically and parity would stay green over an
+ * actually-broken transformation. This asymmetry — TS side calls
+ * production code, reference side calls this — is the entire point.
+ */
+function pairDedupe(rawEdges: AylluEdge[]): AylluEdge[] {
+  const seen = new Set<string>();
+  return rawEdges.filter((e) => {
+    if (e.from === e.to) return false;
+    const key = `${e.from}\x00${e.to}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 const DEFAULT_VAULT = "/Users/xmn/Documents/Agentes/AgentesTrabajos/kuraka";
 const realVaultRoot = path.resolve(process.env.KURAKA_VAULT ?? DEFAULT_VAULT);
@@ -109,7 +129,7 @@ describe.skipIf(!guardOk)("ayllu-parity — TS builder vs Python reference (AC 2
     const pyFilteredEdges: AylluEdge[] = pyMap.edges
       .filter((e) => e.src !== "auto")
       .map((e) => ({ from: e.from, to: e.to }));
-    const pyDeduped = dedupeEdges(pyFilteredEdges);
+    const pyDeduped = pairDedupe(pyFilteredEdges);
     const tsPairSet = new Set(tsMap.edges.map((e) => toPairKey(e.from, e.to)));
     const pyPairSet = new Set(pyDeduped.map((e) => toPairKey(e.from, e.to)));
     expect(tsPairSet).toEqual(pyPairSet);

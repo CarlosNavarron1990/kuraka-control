@@ -12,7 +12,6 @@ import { buildAylluMap } from "../services/ayllu-map.js";
 import {
   BadRequestError,
   NotFoundError,
-  VaultUnreadableError,
   readDoc,
 } from "../repositories/aylluRepository.js";
 
@@ -28,12 +27,10 @@ export function createAylluRouter(vaultRoot: string): Router {
       const map = await buildAylluMap(vaultRoot);
       res.status(200).json(map);
     } catch (err) {
-      if (err instanceof VaultUnreadableError) {
-        res.status(500).json({
-          error: { code: ERROR_CODE.VAULT_UNREADABLE, message: err.message },
-        });
-        return;
-      }
+      // FIX 5 — a VaultUnreadableError and any other unexpected throw were
+      // reported identically anyway; collapsed to one branch so an
+      // unexpected throw (e.g. a parse failure) is never mislabeled as
+      // "vault unreadable" when the vault itself was perfectly readable.
       res.status(500).json({
         error: {
           code: ERROR_CODE.VAULT_UNREADABLE,
