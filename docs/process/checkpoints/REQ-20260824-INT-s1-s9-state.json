@@ -1,0 +1,55 @@
+{
+  "req": "REQ-20260824-INT-s1-s9",
+  "branch": "feat/integration-s1-s9",
+  "baseline_git_head": "b6047d4",
+  "merge_source": "origin/feat/s1-registry-projects (c242d25)",
+  "phases_completed": [
+    "1+2",
+    "3"
+  ],
+  "telemetry": [
+    {
+      "phase": "1+2",
+      "agent": "po-analyst",
+      "total_tokens": 85396,
+      "tool_uses": 7,
+      "duration_ms": 248960,
+      "budget_ok": true,
+      "budget_note": "EN BANDA: 85,396 vs 60-100K. El digest pre-extraído hizo su trabajo: 7 tool uses, cero re-derivación.",
+      "produced": "REQ-20260824-INT-s1-s9.md (339 líneas) con stories embebidas. GATE0 PASS.",
+      "catch": "Detectó que el digest §G nombraba DOS untracked divergentes pero el prompt solo pedía reconciliar typescript.md; RETRO-REQ-20260625-S5b-2.md quedaba huérfano. Lo incorporó como AC A7."
+    },
+    {
+      "phase": "3",
+      "agent": "architect-reviewer",
+      "total_tokens": 165448,
+      "tool_uses": 33,
+      "duration_ms": 713986,
+      "budget_ok": false,
+      "budget_note": [
+        "PARADA DURA T0: 165,448 vs objetivo 50-80K = 2.07x del techo, y por encima de la línea de investigación de 150K. Ratio 5,013 tokens/tool-use sobre 33 tool uses = exploración genuina, NO contexto re-pegado (el detector T10 no dispara). CAUSA: el freeze exigía CONTENIDO FINAL EXACTO de 6 archivos en conflicto, lo que obliga a leer ambos lados de cada uno; y el árbol unido (64 archivos, +17.730 líneas) no existía aún, así que cada verificación requería `git show` de la rama remota. El digest cubría los hunks pero no el contenido completo de los archivos."
+      ],
+      "value_returned": "1 BLOCKER real (K2) que habría roto 2 archivos de test, más 5 IMPORTANT — incluido que un grep congelado del freeze de S9 (I-7) es un GATE MUERTO en el árbol unido, y que el oráculo de review que propuso el orquestador era incorrecto para 59 archivos.",
+      "recorte_para_fase_4": "El freeze ES el re-corte: la Fase 4 implementa desde SCHEMA-FROZEN-REQ-20260824-INT.md, que ya contiene el contenido final exacto pegable de K2 y K5 y operaciones estructurales + ACs de grep para K1/K3/K4. No necesita releer ambas ramas ni el REQ completo."
+    }
+  ],
+  "architect_findings": {
+    "K2_BLOCKER": "El backend/src/index.ts remoto es un factory createApp() SIN app.listen top-level, y backend/tests/{projects,triage}.test.ts:22 lo importan contando con eso. Conservar la forma local de S9 (listen al importar) habría roto esos 2 archivos. Es el caso exacto de 'auto-merge que compila pero no tiene sentido'.",
+    "I7_gate_muerto": "El grep congelado del freeze de S9 (env.vaultRoot -> 'máximo 2 hits') es falso en el árbol unido: 16 ocurrencias legítimas del patrón remoto '?? env.vaultRoot'. Re-pinado y acotado a los 3 archivos ayllu, con control positivo.",
+    "oraculo_corregido": "El orquestador propuso verificar los archivos merge-mecánicos por igualdad con el LADO REMOTO. Incorrecto para los 59 archivos con cambio solo-local (p.ej. AgentCard.tsx D7, package.json +globals): los marcaría como anomalía o invitaría a revertirlos. Oráculo correcto: cada archivo igual al lado QUE LO CAMBIÓ.",
+    "retro_s5b2": "El RETRO-REQ-20260625-S5b-2.md local es BYTE-IDÉNTICO al retro de S5c: es una copia errónea, no una versión divergente. Gana el remoto, determinístico.",
+    "NUL_reproducido": "El architect reprodujo el fallo D-1 de S9 al escribir el freeze (un \\u0000 del JSON del tool-call se decodificó a NUL crudo). Lo detectó y corrigió en la misma fase. TERCERA aparición del patrón en dos ciclos."
+  },
+  "escalated_to_user": {
+    "id": "INT-1",
+    "title": "Ayllu.tsx no usa AppShell: al navegar a Agentes se pierde el menú",
+    "evidence": "git grep -ln AppShell en la rama remota devuelve 4 páginas (ProjectsPage, ProjectDetailShell, TriagePage, TriageDetailPage), todas envolviendo su contenido en <AppShell activePath=...>. frontend/src/routes/Ayllu.tsx NO lo importa (control positivo: sí tiene 7 imports).",
+    "architect_position": "Aceptado como FU-8a: no es regresión, es el patrón shell-por-página del remoto, y arreglarlo excede el set autorizado.",
+    "orchestrator_position": "Técnicamente correcto, pero deja el objetivo del ciclo a medias. La outcome sentence dice 'navega a Agentes y llega al mapa /ayllu funcionando' dentro del producto, y la queja original del usuario fue precisamente que /ayllu vive fuera del menú. El arreglo es envolver Ayllu.tsx en <AppShell activePath='/ayllu'>, idéntico a las otras 4 páginas. El set autorizado lo define el REQ, y el gate de Fase 3 es el momento legítimo de ampliarlo.",
+    "decision": "PENDIENTE — elevado al usuario en el gate de Fase 3."
+  },
+  "pending_orchestrator": [
+    "Espejo al vault de ambos schemas (rule 16).",
+    "Pre-flight 3.9: los 6 gates del digest §J tal cual (--no-cache, sin npm install, nunca pipeados)."
+  ]
+}

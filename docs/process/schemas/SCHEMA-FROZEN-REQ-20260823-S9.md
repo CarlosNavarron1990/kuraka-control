@@ -2,6 +2,10 @@
 
 **FROZEN AT 2026-08-23T00:00:00Z — NO CHANGES DURING IMPLEMENTATION**
 
+> **AMENDED 2026-08-24 (A-1):** D5's factory signature is now the object
+> form `createAylluRouter({ vaultRoot })` — approved via REQ-20260824-INT
+> Q2. Body corrected first per R-ESPEJO; details in §10.
+
 Phase 3 architect review + freeze. Where this document differs from a story's
 text, **this document wins** — each divergence is a recorded ruling (D1–D7
 below), not an oversight. No database exists (adr-003); the frozen surface is
@@ -18,7 +22,7 @@ and the parity-test semantics.
 | **D2** | `adr-003:43-47` **amended** (done this phase, body-first per R-ESPEJO): catalog count is the rule "count `agents/*.md` at read time", the baked 16 is removed, `AgentKey` recorded as open string. See `docs/arquitectura/adr-003-live-fs-read.md` §Amendment. |
 | **D3** | **`skillLinks` keeps the `kind` distinction.** Frozen as a dedicated `AylluSkillLink { agent, skill, kind }` schema (§2), NOT reshaped into `AylluEdge`. S9-1 AC 8's UNPARITIED row is resolved: INCLUDE, preserved. The frontend receives the field; v1 MAY render both kinds identically (no new S9-3 visual AC — dashed-vs-solid is optional polish, not normative). |
 | **D4** | **Parity = projection, frozen in §5.** Id-set equality per collection, count equality, agent-edge set equality against the reference's non-`auto` edges (stronger than the story's subset assertion — the reference carries `src`, so filter it), skillLink pair-set equality. `raw`, `hooks`, `scripts`, `rules`, `generated` are outside the projection; `suite` is compared. Environment-guarded: skip if the real vault OR `python3` is unavailable, and the skip must be visible in test output. |
-| **D5** | **Router factory — injection reaches the route layer.** `createAylluRouter(vaultRoot: string): Router`. Confirms the orchestrator's reading: `env.vaultRoot` is frozen at first import (digest §M probe), so per-test env mutation is a no-op and a router that closes over `env` is untestable against a fixture vault. The **only** file that reads `env.vaultRoot` is `backend/src/index.ts` (composition root), which passes it to the factory. Supersedes S9-2 AC 1's "except `backend/src/routes/ayllu.ts`" exemption and rewrites ACs 17–19/21/23 per §4. No ADR-003 conflict: the root *path* resolves once at boot; file *contents* are read fresh per request. |
+| **D5** | **Router factory — injection reaches the route layer.** `createAylluRouter(vaultRoot: string): Router`. **[AMENDED 2026-08-24, A-1: signature is now the object form `createAylluRouter({ vaultRoot }: { vaultRoot: string }): Router` — user-approved Q2 of REQ-20260824-INT; see §10]** Confirms the orchestrator's reading: `env.vaultRoot` is frozen at first import (digest §M probe), so per-test env mutation is a no-op and a router that closes over `env` is untestable against a fixture vault. The **only** file that reads `env.vaultRoot` is `backend/src/index.ts` (composition root), which passes it to the factory. Supersedes S9-2 AC 1's "except `backend/src/routes/ayllu.ts`" exemption and rewrites ACs 17–19/21/23 per §4. No ADR-003 conflict: the root *path* resolves once at boot; file *contents* are read fresh per request. |
 | **D6** | (a) S9-2 AC 21 mount-line gap **ACCEPTED** — `index.ts` calls `app.listen` at import (`backend/src/index.ts:19-24`), so any boot-in-test binds a port; coverage = reviewer grep + Phase 6.8 smoke; no `index.test.ts`, no `createApp()` refactor. (b) S9-3 AC 8 copy-into-`useState` — **review-only AC**, added to the Phase 5 checklist (§7). (c) S9-0 AC 1 config shape — **review-only AC**, Phase 5 checklist. |
 | **D7** | **`AgentCard.tsx` one-line fix AUTHORIZED.** S9-1 removes the type-level protection (open string) in this same cycle, so the hazard is created here — fix it where it is created. `frontend/src/components/AgentCard.tsx` is ADDED to S9-3's authorized file set, `MODIFY (line 26 only)`: `var(--ag-${agentKey})` → `` `var(--ag-${agentKey}, var(--ag-default))` ``. Zero behavior change for defined keys (CSS fallback engages only when the token is undefined — all 6 Showcase keys stay defined); no new test required. |
 
@@ -160,17 +164,17 @@ export function readDoc(vaultRoot: string, kind: AylluDocKind, id: string): stri
 export async function buildAylluMap(vaultRoot: string): Promise<AylluMap>
 
 // routes/ayllu.ts — D5 factory; reads NEITHER process.env NOR env.vaultRoot
-export function createAylluRouter(vaultRoot: string): Router
+export function createAylluRouter({ vaultRoot }: { vaultRoot: string }): Router   // A-1 (2026-08-24): object form
 
 // index.ts — composition root, the ONLY reader of env.vaultRoot for this feature
-app.use("/api", createAylluRouter(env.vaultRoot));   // one import + this line; nothing else changes
+app.use("/api", createAylluRouter({ vaultRoot: env.vaultRoot }));   // A-1 object form; one import + this line
 ```
 
 - Layer discipline confirmed: route → service → repository; `fs` only in the
   repository; typed refusal errors are defined in `aylluRepository.ts` and
   mapped to the envelope in the route.
 - AC 23 (rewritten by D5): route tests mount
-  `createAylluRouter(fixtureRoot)` on a throwaway `express()` — still no
+  `createAylluRouter({ vaultRoot: fixtureRoot })` (A-1) on a throwaway `express()` — still no
   `createApp()` refactor, and now no `process.env` touch either.
 - **F-2 pin:** the repository imports `node:fs` as the default/namespace
   object and calls `fs.readFileSync(...)` through it. A named-import binding
@@ -283,6 +287,37 @@ isolated name-filtered runs per the test plan's guard table.)
 | I-8 | Misconfigured vault root is loud (5xx), empty catalog is calm (200 + `empty`) | §3 refinement, `ayllu-map.ts` + route mapping |
 | I-9 | Every guard/never-happens test has a positive control and passes in isolation | S2.36 (spy control), test plan's Green-test-integrity table |
 | I-10 | LOC caps (400/50): all ALTERed files land far under cap (contracts 77→~170; index.ts 24→26; App.tsx 75→~80; tokens.css 73→81; AgentCard 49→49). `Ayllu.tsx` (new, L-story) must stay ≤400 — split into the already-planned `components/graph/*` if it approaches the cap | Phase 5 measures; extraction plan named in S9-3 tech notes |
+
+---
+
+## 10. Amendment A-1 — D5 factory signature → object form (2026-08-24)
+
+Recorded by the Phase 3 architect review of **REQ-20260824-INT-s1-s9**
+(branch-integration cycle), per rule 19 R-ESPEJO: every body occurrence above
+was corrected FIRST (D5 ruling row, §4 signature, §4 mount line, AC 23), this
+section second, the header notice last.
+
+- **What changes:** `createAylluRouter(vaultRoot: string)` (positional, as
+  originally frozen by D5) becomes `createAylluRouter({ vaultRoot }: { vaultRoot: string })`.
+- **What does NOT change:** everything else in D5 stands — injection reaches
+  the route layer, the route reads neither `process.env` nor `env.vaultRoot`,
+  the composition root passes the value in. The amendment is signature *shape*
+  only; the HTTP contract is untouched.
+- **Why:** at branch convergence, S1–S5c's independently-converged factories
+  (`createProjectsRouter({ vaultRoot })`, `createTriageRouter({ vaultRoot })`)
+  make the object form the majority (2 of 3) and the extensible one. Leaving
+  both shapes fossilizes two patterns. User approved unifying now (REQ
+  §10 Q2) rather than deferring to FU-5.
+- **Blast radius (verified 2026-08-24):** exactly 3 files —
+  `backend/src/routes/ayllu.ts:22` (signature), `backend/src/index.ts`
+  (call site; lands inside `createApp` post-merge), and
+  `backend/tests/ayllu-routes.test.ts:5,58` (doc comment + 1 call).
+  `grep -rn "createAylluRouter(" backend` on the pre-merge tree → those and
+  only those.
+- **Authority:** SCHEMA-FROZEN-REQ-20260824-INT.md (the integration freeze)
+  carries the binding merged design; this amendment keeps THIS document from
+  contradicting it (a header saying one thing over a body implementing another
+  is the exact failure R-ESPEJO exists to prevent).
 
 ---
 

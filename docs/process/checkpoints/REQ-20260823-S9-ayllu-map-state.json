@@ -90,7 +90,10 @@
     "3",
     "4a",
     "4b",
-    "5.5"
+    "5",
+    "5.5",
+    "6",
+    "6.8"
   ],
   "phases_skipped": [
     {
@@ -316,5 +319,32 @@
       "contained_today": "Reads are pinned to the trusted vault's agents/skills/commands, all operator-authored.",
       "decision": "DEFER to follow-up - must be revisited BEFORE any endpoint reads registered-project files (less trusted). Record in RETRO."
     }
+  ],
+  "commits": [
+    "c000e7f",
+    "bf4bd60",
+    "5505bfa",
+    "fbe1842",
+    "7811c80",
+    "1d9d72c"
+  ],
+  "final_test_counts": {
+    "backend": 53,
+    "frontend": 28,
+    "total": 81,
+    "planned": 71
+  },
+  "smoke_verdict": "PASS with SMOKE-1 (MEDIUM UX, user-approved follow-up). Outcome sentence verified verbatim, no drift.",
+  "user_decisions_final": {
+    "SMOKE-1": "Follow-up story, close the cycle (user, 2026-08-24).",
+    "PF-3": "Close with the production build recorded as an explicitly accepted, environment-blocked skip (user, 2026-08-24)."
+  },
+  "vacuous_green_traps_caught": [
+    "F-2 (Phase 3): vi.spyOn does not intercept a NAMED import — would have made all 12 security 'nothing was read' assertions vacuous.",
+    "D4 (Phase 3): an edge-SUBSET parity assertion passes trivially on an empty set.",
+    "fetch normalization (Phase 4, found by the developer): fetch rewrites a literal '..' client-side, so that vector never reached the server.",
+    "parity reuse (Phase 5): the parity test reused PRODUCTION dedupeEdges on the reference side — a bug applied to both sides yields equal sets.",
+    "S2.9/S2.10 (Phase 6): reciprocal markers made either extraction path individually unverifiable. PROVEN BY MUTATION: 19/20 tests passed with the extraction dead.",
+    "INVERTED (Phase 4b, self-caught): doc comments naming localStorage/zustand/Reordenar while describing their ABSENCE would have tripped the reviewer's negative-AC grep — a false POSITIVE."
   ]
 }
