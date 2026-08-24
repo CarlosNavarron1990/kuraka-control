@@ -10,11 +10,13 @@
 import express from "express";
 import { env } from "./config/env.js";
 import { healthRouter } from "./routes/health.js";
+import { createAylluRouter } from "./routes/ayllu.js";
 
 const app = express();
 app.use(express.json());
 
 app.use("/api", healthRouter);
+app.use("/api", createAylluRouter(env.vaultRoot));
 
 app.listen(env.backendPort, () => {
   // eslint-disable-next-line no-console
