@@ -43,6 +43,14 @@
   --ag-pattern-detector: #e6db74;
   --ag-po-analyst: #9b59d0;
   --ag-security-reviewer: #d44ad4;
+  --ag-checkmarx-remediation: #e04848;
+  --ag-deploy-diagnostician: #2ad4d4;
+  --ag-jira-ticket-sync: #4caf50;
+  --ag-migration-deployability: #e8902a;
+  --ag-pentest-auditor: #e04848;
+  --ag-provider-contract-validator: #1fa8a0;
+  --ag-sentry-resolver: #d44ad4;
+  --ag-default: var(--text-3);
 }
 
 /*

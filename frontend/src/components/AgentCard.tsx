@@ -23,7 +23,7 @@ export function AgentCard({ name, agentKey, governance }: AgentCardProps) {
     >
       <span
         className="w-3 h-3 rounded-full flex-shrink-0"
-        style={{ background: `var(--ag-${agentKey})` }}
+        style={{ background: `var(--ag-${agentKey}, var(--ag-default))` }}
         role="img"
         aria-label={`${agentKey} color indicator`}
       />

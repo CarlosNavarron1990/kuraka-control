@@ -10,6 +10,7 @@
 import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Showcase } from "./routes/Showcase.js";
+import { Ayllu } from "./routes/Ayllu.js";
 
 interface Health {
   ok: boolean;
@@ -47,6 +48,11 @@ function Landing() {
           /showcase
         </Link>{" "}
         — design system visual proof (S12)
+        {" · "}
+        <Link to="/ayllu" style={{ color: "var(--jade)" }}>
+          /ayllu
+        </Link>{" "}
+        — mapa de agentes (S9)
       </p>
       {isLoading && <p>checking backend…</p>}
       {isError && <p style={{ color: "var(--gov-project)" }}>backend unreachable</p>}
@@ -69,6 +75,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/showcase" element={<Showcase />} />
+        <Route path="/ayllu" element={<Ayllu />} />
       </Routes>
     </BrowserRouter>
   );
