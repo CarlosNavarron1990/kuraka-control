@@ -1,0 +1,25 @@
+// ESLint v9 flat config — TypeScript, Node (no DOM).
+// Uses typescript-eslint for .ts parsing (strict mode handled by tsc).
+import tseslint from "typescript-eslint";
+import globals from "globals";
+
+/** @type {import("eslint").Linter.Config[]} */
+export default tseslint.config(
+  {
+    ignores: ["dist/**", "node_modules/**"],
+  },
+  ...tseslint.configs.recommended,
+  {
+    files: ["**/*.ts"],
+    languageOptions: {
+      globals: globals.node,
+    },
+    rules: {
+      // TypeScript strict handles unused vars; the TS eslint rule can produce
+      // false positives on type-only imports — disable the base JS rule.
+      "no-unused-vars": "off",
+      // Allow console for dev tooling in this early-stage project.
+      "no-console": "warn",
+    },
+  },
+);
