@@ -1,8 +1,8 @@
 /**
- * Repository — reads <vault>/projects/*.md and returns ProjectSummary[].
+ * Repository — reads <vault>/projects/<slug>/registry.md and returns ProjectSummary[].
  *
  * Fs access is isolated here; domain layer stays pure.
- * Per-file faults (bad YAML, missing name) are silently skipped (stderr log).
+ * Per-entry faults (missing registry.md, bad YAML, missing name) are skipped (stderr log).
  * Dir missing/unreadable throws VaultUnreadableError for the route to map to 500.
  */
 import fs from "node:fs/promises";
@@ -32,8 +32,11 @@ export interface ProjectRegistryOptions {
 }
 
 /**
- * Walks `<vaultRoot>/projects/*.md`, parses frontmatter, and returns all valid
- * ProjectSummary records. Malformed files are skipped (logged to stderr).
+ * Walks the directories of `<vaultRoot>/projects/`, reads each
+ * `<dir>/registry.md`, parses frontmatter, and returns all valid
+ * ProjectSummary records. Directories without registry.md and malformed
+ * files are skipped (logged to stderr). Loose .md files at the flat level
+ * are ignored. Symlinks in projects/ are not followed.
  *
  * @throws {VaultUnreadableError} when the projects directory is missing or unreadable.
  */
@@ -49,14 +52,15 @@ export async function listProjects(
     throw new VaultUnreadableError(options.vaultRoot, err);
   }
 
-  const mdFiles = entries.filter(
-    (e) => e.isFile() && e.name.endsWith(".md"),
-  );
+  // Symlinked dirents report neither isFile() nor isDirectory() (Node dirent
+  // trap — see layerReader.ts:145-147); symlinks in projects/ are deliberately
+  // not followed (path containment).
+  const projectDirs = entries.filter((e) => e.isDirectory());
 
   const results: ProjectSummary[] = [];
 
-  for (const entry of mdFiles) {
-    const filePath = path.join(projectsDir, entry.name);
+  for (const entry of projectDirs) {
+    const filePath = path.join(projectsDir, entry.name, "registry.md");
     try {
       const content = await fs.readFile(filePath, "utf-8");
       const parsed = matter(content);
@@ -69,9 +73,15 @@ export async function listProjects(
       }
       results.push(summary);
     } catch (err) {
-      process.stderr.write(
-        `[projectRegistry] skipped ${entry.name}: ${err instanceof Error ? err.message : String(err)}\n`,
-      );
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+        process.stderr.write(
+          `[projectRegistry] skipped ${entry.name}: no registry.md\n`,
+        );
+      } else {
+        process.stderr.write(
+          `[projectRegistry] skipped ${entry.name}: ${err instanceof Error ? err.message : String(err)}\n`,
+        );
+      }
     }
   }
 

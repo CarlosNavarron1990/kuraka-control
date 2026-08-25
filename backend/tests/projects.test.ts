@@ -85,8 +85,10 @@ async function _setupVault(withProjectsMd: boolean, projectName?: string): Promi
   tempVaultRoot = await fs.mkdtemp(path.join(os.tmpdir(), "kuraka-projects-integration-"));
   await fs.mkdir(path.join(tempVaultRoot, "projects"));
   if (withProjectsMd) {
+    const name = projectName ?? "sie_v2";
+    await fs.mkdir(path.join(tempVaultRoot, "projects", name), { recursive: true });
     await fs.writeFile(
-      path.join(tempVaultRoot, "projects", `${projectName ?? "sie_v2"}.md`),
+      path.join(tempVaultRoot, "projects", name, "registry.md"),
       _makeValidProjectMd(projectName ?? "sie_v2"),
       "utf-8",
     );
@@ -298,8 +300,9 @@ describe("GET /api/projects/:name — 200 with kuraka.lock present", () => {
     await _writeInitPy(tempVaultRoot, "0.3.4");
 
     // Rewrite the project .md so its `path` points to projectDir
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "kuraka-control"), { recursive: true });
     await fs.writeFile(
-      path.join(tempVaultRoot, "projects", "kuraka-control.md"),
+      path.join(tempVaultRoot, "projects", "kuraka-control", "registry.md"),
       `---
 name: kuraka-control
 path: ${projectDir}
@@ -414,8 +417,9 @@ describe("GET /api/projects/:name — 200 with drift.state not_pinned (no kuraka
     // Deliberately do NOT write a kuraka.lock in projectDir
     await _writeInitPy(tempVaultRoot, "0.3.4");
 
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "sie_v2"), { recursive: true });
     await fs.writeFile(
-      path.join(tempVaultRoot, "projects", "sie_v2.md"),
+      path.join(tempVaultRoot, "projects", "sie_v2", "registry.md"),
       `---
 name: sie_v2
 path: ${projectDir}
@@ -587,8 +591,9 @@ async function _makeVaultProjectMd(
   projectPath: string,
   hasProjectLayer: boolean = true,
 ): Promise<void> {
+  await fs.mkdir(path.join(vaultRoot, "projects", projectName), { recursive: true });
   await fs.writeFile(
-    path.join(vaultRoot, "projects", `${projectName}.md`),
+    path.join(vaultRoot, "projects", projectName, "registry.md"),
     `---
 name: ${projectName}
 path: ${projectPath}

@@ -83,10 +83,11 @@ afterEach(async () => {
 // ---------------------------------------------------------------------------
 
 describe("listProjects — happy path", () => {
-  it("should return one ProjectSummary when projects/ contains one valid .md file", async () => {
+  it("should return one ProjectSummary when projects/ contains one valid registry.md file", async () => {
     // Arrange
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "sie_v2"));
     await fs.writeFile(
-      path.join(tempVaultRoot, "projects", "sie_v2.md"),
+      path.join(tempVaultRoot, "projects", "sie_v2", "registry.md"),
       _makeValidProjectMd(),
       "utf-8",
     );
@@ -103,8 +104,9 @@ describe("listProjects — happy path", () => {
 
   it("should normalize empty string last_sync to null in returned record", async () => {
     // Arrange — last_sync is "" in the file
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "sie_v2"));
     await fs.writeFile(
-      path.join(tempVaultRoot, "projects", "sie_v2.md"),
+      path.join(tempVaultRoot, "projects", "sie_v2", "registry.md"),
       _makeValidProjectMd({ last_sync: "" }),
       "utf-8",
     );
@@ -133,8 +135,9 @@ last_sync:
 tags: []
 ---
 `;
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "sie_v2"));
     await fs.writeFile(
-      path.join(tempVaultRoot, "projects", "sie_v2.md"),
+      path.join(tempVaultRoot, "projects", "sie_v2", "registry.md"),
       content,
       "utf-8",
     );
@@ -147,15 +150,17 @@ tags: []
     expect(typeof results[0]?.kuraka_version).toBe("string");
   });
 
-  it("should return multiple projects when projects/ contains multiple valid .md files", async () => {
+  it("should return multiple projects when projects/ contains multiple valid registry.md files", async () => {
     // Arrange
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "sie_v2"));
     await fs.writeFile(
-      path.join(tempVaultRoot, "projects", "sie_v2.md"),
+      path.join(tempVaultRoot, "projects", "sie_v2", "registry.md"),
       _makeValidProjectMd({ name: "sie_v2" }),
       "utf-8",
     );
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "kuraka_control"));
     await fs.writeFile(
-      path.join(tempVaultRoot, "projects", "kuraka_control.md"),
+      path.join(tempVaultRoot, "projects", "kuraka_control", "registry.md"),
       _makeValidProjectMd({ name: "kuraka_control", filePath: "/Users/xmn/Desarrollos/kuraka-control" }),
       "utf-8",
     );
@@ -206,15 +211,17 @@ describe("listProjects — empty directory", () => {
 // ---------------------------------------------------------------------------
 
 describe("listProjects — fault tolerance", () => {
-  it("should skip a malformed .md and still return the valid project", async () => {
+  it("should skip a malformed registry.md and still return the valid project", async () => {
     // Arrange — one valid file, one with invalid frontmatter (missing name)
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "sie_v2"));
     await fs.writeFile(
-      path.join(tempVaultRoot, "projects", "sie_v2.md"),
+      path.join(tempVaultRoot, "projects", "sie_v2", "registry.md"),
       _makeValidProjectMd({ name: "sie_v2" }),
       "utf-8",
     );
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "bad"));
     await fs.writeFile(
-      path.join(tempVaultRoot, "projects", "bad.md"),
+      path.join(tempVaultRoot, "projects", "bad", "registry.md"),
       `---
 path: /some/path
 stack: unknown
@@ -239,13 +246,15 @@ tags: []
 
   it("should skip a file with completely invalid YAML and still return valid projects", async () => {
     // Arrange — one valid file, one with YAML that gray-matter cannot parse
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "sie_v2"));
     await fs.writeFile(
-      path.join(tempVaultRoot, "projects", "sie_v2.md"),
+      path.join(tempVaultRoot, "projects", "sie_v2", "registry.md"),
       _makeValidProjectMd({ name: "sie_v2" }),
       "utf-8",
     );
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "corrupt"));
     await fs.writeFile(
-      path.join(tempVaultRoot, "projects", "corrupt.md"),
+      path.join(tempVaultRoot, "projects", "corrupt", "registry.md"),
       `---
 : this: is: not: valid: yaml: [unclosed bracket
 ---
@@ -264,8 +273,9 @@ tags: []
 
   it("should not throw when all files are malformed — returns empty array", async () => {
     // Arrange
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "bad"));
     await fs.writeFile(
-      path.join(tempVaultRoot, "projects", "bad.md"),
+      path.join(tempVaultRoot, "projects", "bad", "registry.md"),
       "---\npath: /no-name\n---\n",
       "utf-8",
     );
@@ -273,6 +283,76 @@ tags: []
     // Act / Assert
     const results = await listProjects({ vaultRoot: tempVaultRoot });
     expect(results).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Directory layout — missing registry.md, loose .md files, mixed sets
+// ---------------------------------------------------------------------------
+
+describe("listProjects — directory layout", () => {
+  it("should skip a directory without registry.md without breaking the list", async () => {
+    // Arrange — one dir with no registry.md, one valid dir
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "empty-dir"));
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "sie_v2"));
+    await fs.writeFile(
+      path.join(tempVaultRoot, "projects", "sie_v2", "registry.md"),
+      _makeValidProjectMd({ name: "sie_v2" }),
+      "utf-8",
+    );
+
+    // Act
+    const results = await listProjects({ vaultRoot: tempVaultRoot });
+
+    // Assert
+    expect(results).toHaveLength(1);
+    expect(results[0]?.name).toBe("sie_v2");
+  });
+
+  it("should ignore a loose .md file at the flat projects/ level without a skip log", async () => {
+    // Arrange — loose .md file with valid frontmatter, directly under projects/
+    await fs.writeFile(
+      path.join(tempVaultRoot, "projects", "loose.md"),
+      _makeValidProjectMd({ name: "loose" }),
+      "utf-8",
+    );
+
+    // Act
+    const results = await listProjects({ vaultRoot: tempVaultRoot });
+
+    // Assert
+    expect(results).toEqual([]);
+  });
+
+  it("should return only valid projects from a mix of valid, missing-registry, and malformed dirs", async () => {
+    // Arrange — two valid dirs, one dir without registry.md, one malformed dir
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "sie_v2"));
+    await fs.writeFile(
+      path.join(tempVaultRoot, "projects", "sie_v2", "registry.md"),
+      _makeValidProjectMd({ name: "sie_v2" }),
+      "utf-8",
+    );
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "kuraka_control"));
+    await fs.writeFile(
+      path.join(tempVaultRoot, "projects", "kuraka_control", "registry.md"),
+      _makeValidProjectMd({ name: "kuraka_control", filePath: "/Users/xmn/Desarrollos/kuraka-control" }),
+      "utf-8",
+    );
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "empty-dir"));
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "bad"));
+    await fs.writeFile(
+      path.join(tempVaultRoot, "projects", "bad", "registry.md"),
+      "---\npath: /no-name\n---\n",
+      "utf-8",
+    );
+
+    // Act
+    const results = await listProjects({ vaultRoot: tempVaultRoot });
+
+    // Assert
+    expect(results).toHaveLength(2);
+    const names = results.map((r) => r.name).sort();
+    expect(names).toEqual(["kuraka_control", "sie_v2"]);
   });
 });
 

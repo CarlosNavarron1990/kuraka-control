@@ -1,0 +1,40 @@
+{
+  "req": "REQ-20260824-INT2-registry-schema",
+  "branch": "feat/integration-s1-s9",
+  "baseline_git_head": "8049b48",
+  "baseline_tests": {
+    "backend": 583,
+    "frontend": 123,
+    "total": 706,
+    "gates": "6/6 exit 0"
+  },
+  "phases_completed": [
+    "1+2"
+  ],
+  "telemetry": [
+    {
+      "phase": "1+2",
+      "agent": "po-analyst",
+      "total_tokens": 108386,
+      "tool_uses": 13,
+      "duration_ms": 261536,
+      "budget_ok": false,
+      "budget_note": "OVER: 108,386 vs objetivo 40-70K = 1.55x del techo. T0 banda >1.5x -> causa registrada. 8,337 tokens/tool-use sobre 13 usos. CAUSA JUSTIFICADA: el digest cubria la causa y el contrato, pero la pregunta decisiva (si projectReader/layerReader comparten el supuesto roto) exigia leer ambos archivos completos. Era el gasto correcto: decidia si el alcance era de 1 o 3 archivos de produccion, y un fix parcial habria dejado 28 proyectos clickeables hacia una pantalla rota.",
+      "key_finding": "ALCANCE DE PRODUCCION = 1 ARCHIVO. grep de la operacion con control positivo: join(.*\"projects\") tiene un unico match de produccion, projectRegistry.ts:43. projectReader.ts:34 DELEGA en listProjects (el detalle hereda el fix). layerReader.ts resuelve desde projectPath + '.claude/project', nunca toca projects/ del vault. Solo entran las fixtures de projectReader.test.ts:352-389 (crean projects/sie_v2.md plano)."
+    }
+  ],
+  "orchestrator_decisions": {
+    "Q1_retrocompatibilidad": "NO — solo projects/*/registry.md. El vault no tiene ningun .md plano valido; mono-vault; el modo dual duplicaria tests para cero casos reales. Decidida por el orquestador (bajo impacto, default seguro del PO).",
+    "Q2_dirs_sin_registry": "SKIP con log a stderr, mismo patron que projectRegistry.ts:64-69. Error rompería los 28 validos por 4 residuos; silencio violaria 'no silent failure'. Decidida por el orquestador."
+  },
+  "gate0_notes": {
+    "N1_symlink": "Un dirent symlink no pasa isDirectory() — misma trampa de Node que mordio a S4 (layerReader.ts:145-147). Default: no seguir symlinks en projects/.",
+    "N2_doc_comments": "projectRegistry.ts:1-7 y 34-39 describen el esquema plano. Deben corregirse en la MISMA edicion o queda un comentario que miente (R-ESPEJO, y la clase exacta del finding 1 de la Fase 5 del ciclo anterior)."
+  },
+  "authorized_files": [
+    "backend/src/repositories/projectRegistry.ts",
+    "backend/src/repositories/projectRegistry.test.ts",
+    "backend/src/repositories/projectReader.test.ts"
+  ],
+  "expected_outcome": "28 proyectos visibles (32 dirs, 28 con registry.md, 4 residuos de mount saltados con log)."
+}

@@ -348,10 +348,10 @@ describe("readVaultVersion — no DEFAULT_VERSION constant → null", () => {
 
 describe("findProjectByName — happy path", () => {
   it("should return the matching ProjectSummary when the name exists in the registry", async () => {
-    // Arrange — set up a minimal vault with projects/ subdir
-    await fs.mkdir(path.join(tempDir, "projects"));
+    // Arrange — set up a minimal vault with projects/<slug>/registry.md
+    await fs.mkdir(path.join(tempDir, "projects", "sie_v2"), { recursive: true });
     await fs.writeFile(
-      path.join(tempDir, "projects", "sie_v2.md"),
+      path.join(tempDir, "projects", "sie_v2", "registry.md"),
       _makeValidProjectMd("sie_v2", "/Users/xmn/Desarrollos/sie_v2"),
       "utf-8",
     );
@@ -370,9 +370,9 @@ describe("findProjectByName — happy path", () => {
 describe("findProjectByName — name not in registry returns null", () => {
   it("should return null when the registry has projects but the name is not among them", async () => {
     // Arrange
-    await fs.mkdir(path.join(tempDir, "projects"));
+    await fs.mkdir(path.join(tempDir, "projects", "sie_v2"), { recursive: true });
     await fs.writeFile(
-      path.join(tempDir, "projects", "sie_v2.md"),
+      path.join(tempDir, "projects", "sie_v2", "registry.md"),
       _makeValidProjectMd("sie_v2", "/Users/xmn/Desarrollos/sie_v2"),
       "utf-8",
     );
