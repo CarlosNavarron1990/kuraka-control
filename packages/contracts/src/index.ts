@@ -254,6 +254,13 @@ export const TRIAGE_ERROR_CONFLICT = "CONFLICT" as const;
 export const AylluDocKind = z.enum(["agent", "skill", "command"]);
 export type AylluDocKind = z.infer<typeof AylluDocKind>;
 
+/** App-owned closed vocabulary (like `AylluDocKind`) over an OPEN universe of
+ *  agents: the fallback (`ayllu-classify.ts`) guarantees a total function —
+ *  every agent id gets a region, even one absent from every `kuraka.md`
+ *  table (SCHEMA-FROZEN-REQ-20260825-S9B §1.1). */
+export const AylluRegion = z.enum(["cycle", "entry", "on-demand", "unclassified"]);
+export type AylluRegion = z.infer<typeof AylluRegion>;
+
 /** `raw` is deliberately ABSENT — served only by `doc/:kind/:id`, never in the map. */
 export const AylluAgent = z.object({
   id: AgentKey,
@@ -265,6 +272,8 @@ export const AylluAgent = z.object({
   skills: z.array(z.string()),
   desc: z.string(),
   phase: z.string().optional(),
+  region: AylluRegion,
+  cyclePhase: z.string().optional(),
 });
 export type AylluAgent = z.infer<typeof AylluAgent>;
 

@@ -24,6 +24,8 @@ import {
   readSkillRaw,
   readSuiteVersion,
 } from "../repositories/aylluRepository.js";
+import type { AgentClassification } from "./ayllu-classify.js";
+import { classifyAgents } from "./ayllu-classify.js";
 
 /** AC 4 — resolves the string-vs-array ambiguity gray-matter introduces. */
 export function normalizeListField(v: unknown): string | undefined {
@@ -88,8 +90,16 @@ export function dedupeEdges(rawEdges: AylluEdge[]): AylluEdge[] {
   });
 }
 
+/**
+ * `region`/`cyclePhase` are stamped onto every agent AFTER this stage, from
+ * one classifier pass over `kuraka.md` (S9B, `buildAylluMap` below) — never
+ * derived per-agent here, so a malformed agent file cannot influence them
+ * (SCHEMA-FROZEN-REQ-20260825-S9B §1.2).
+ */
+type UnclassifiedAgent = Omit<AylluAgent, "region" | "cyclePhase">;
+
 interface AgentParseResult {
-  agent: AylluAgent;
+  agent: UnclassifiedAgent;
   rawEdges: AylluEdge[];
   skillRefs: { skillId: string; kind: "preloaded" | "uses" }[];
 }
@@ -136,7 +146,7 @@ function parseAgentFile(
   const fm = data as Record<string, unknown>;
   const skills = normalizeSkills(fm.skills);
 
-  const agent: AylluAgent = {
+  const agent: UnclassifiedAgent = {
     id,
     model: String(fm.model ?? ""),
     maxTurns: typeof fm.maxTurns === "number" ? fm.maxTurns : undefined,
@@ -220,6 +230,26 @@ function addSkillLink(
 }
 
 /**
+ * S9B — stamps `region`/`cyclePhase` from ONE classifier pass onto every
+ * agent, including `degradedAgent()` output: classification comes from
+ * `kuraka.md`'s tables, not from the agent's own (possibly broken)
+ * frontmatter, so a malformed agent file never forces `unclassified`
+ * (freeze §1.2). Unmatched ids fall back to `unclassified` (V1 — total
+ * function, closed enum never rejects an agent).
+ */
+function stampRegions(
+  agents: UnclassifiedAgent[],
+  classifications: Map<string, AgentClassification>,
+): AylluAgent[] {
+  return agents.map((agent) => {
+    const classification = classifications.get(agent.id) ?? { region: "unclassified" as const };
+    return classification.cyclePhase === undefined
+      ? { ...agent, region: classification.region }
+      : { ...agent, region: classification.region, cyclePhase: classification.cyclePhase };
+  });
+}
+
+/**
  * AC 1 — assembles the full `AylluMap` for `vaultRoot`. `empty` is `true`
  * iff the resolved `agents/` directory does not exist or has zero `.md`
  * files (AC 13) — never derived from `skills`/`commands` being empty.
@@ -233,7 +263,7 @@ export async function buildAylluMap(vaultRoot: string): Promise<AylluMap> {
   const agentIdSet = new Set(agentIdsList);
   const skillIdSet = new Set(skillIdsList);
 
-  const agents: AylluAgent[] = [];
+  const agents: UnclassifiedAgent[] = [];
   const rawEdges: AylluEdge[] = [];
   const skillLinkMap = new Map<string, AylluSkillLink>();
 
@@ -249,10 +279,21 @@ export async function buildAylluMap(vaultRoot: string): Promise<AylluMap> {
   const skills = skillIdsList.map((id) => parseSkillFile(vaultRoot, id));
   const commands = commandIdsList.map((id) => parseCommandFile(vaultRoot, id, agentIdSet, skillIdSet));
 
+  // S9B — the classifier reads `kuraka.md` RAW text (never agent bodies,
+  // freeze §1.4/V2); an unreadable source degrades to `undefined` so every
+  // agent falls back to `unclassified` instead of a 500 (freeze §2.1/V3).
+  let kurakaRaw: string | undefined;
+  try {
+    kurakaRaw = readSkillRaw(vaultRoot, "kuraka");
+  } catch {
+    kurakaRaw = undefined;
+  }
+  const classifications = classifyAgents(kurakaRaw, agentIdSet);
+
   const map: AylluMap = {
     generated: new Date().toISOString().slice(0, 10),
     suite: readSuiteVersion(vaultRoot),
-    agents,
+    agents: stampRegions(agents, classifications),
     edges: dedupeEdges(rawEdges),
     skills,
     skillLinks: Array.from(skillLinkMap.values()),

@@ -8,6 +8,13 @@
  *
  * Never hardcodes 23/28/14 — every assertion compares the two live
  * outputs to each other, whatever today's counts are.
+ *
+ * SCHEMA-FROZEN-REQ-20260825-S9B §2.3 (V5): `region`/`cyclePhase` are
+ * app-only fields with NO counterpart in `kuraka-map.py` — the reference's
+ * `PythonMap.agents` type only ever declared `{ id: string }`, and every
+ * parity assertion below compares SETS of ids, counts, edges, skillLinks
+ * pair-sets, and `suite`. No app-only field enters a parity assertion,
+ * ever; adding `region`/`cyclePhase` to `AylluAgent` cannot break this file.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -149,5 +156,30 @@ describe.skipIf(!guardOk)("ayllu-parity — TS builder vs Python reference (AC 2
 
     // suite — both read SUITE-VERSION.
     expect(tsMap.suite).toBe(pyMap.suite);
+  });
+});
+
+/**
+ * S9B-sentinel (freeze §2.2) — a locator/header drift in `kuraka.md` is a
+ * SILENT per-source degradation to `unclassified` (V4): the runtime never
+ * 500s, so nothing forces a human to notice a renamed table header. This
+ * guarded test is the noisy backstop: it runs the real classifier against
+ * the real vault and asserts (relative counts only, never 23/12/3/7 —
+ * V12) that all three table-derived sources still parse at least one
+ * agent each. If a future suite version renames a header this test turns
+ * red in the next gate, instead of degrading silently in the UI.
+ */
+describe.skipIf(!guardOk)("S9B-sentinel — kuraka.md classification sources still parse (freeze §2.2)", () => {
+  it("real vault yields at least one agent in each of cycle / entry / on-demand", async () => {
+    const tsMap = await buildAylluMap(realVaultRoot);
+
+    const byRegion = new Map<string, number>();
+    for (const agent of tsMap.agents) {
+      byRegion.set(agent.region, (byRegion.get(agent.region) ?? 0) + 1);
+    }
+
+    expect(byRegion.get("cycle") ?? 0).toBeGreaterThanOrEqual(1);
+    expect(byRegion.get("entry") ?? 0).toBeGreaterThanOrEqual(1);
+    expect(byRegion.get("on-demand") ?? 0).toBeGreaterThanOrEqual(1);
   });
 });

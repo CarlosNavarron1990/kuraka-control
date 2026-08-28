@@ -11,6 +11,20 @@
  * FIX 4). jsdom's `fireEvent.wheel` cannot observe that distinction, which
  * is why the bug shipped green. Attaching manually with
  * `{ passive: false }` is the only way to actually stop the scroll.
+ *
+ * `fitScale` (SCHEMA-FROZEN-REQ-20260825-S9B §4.2, D5): the caller
+ * (GraphCanvas) measures its own real container against the layout's
+ * `layoutBounds()` and passes the scale that would fit the WHOLE graph in
+ * the viewport. Used two ways: (1) the zoom-out FLOOR becomes
+ * `min(MIN_SCALE, fitScale)` — with a large vault the fixed 0.5 floor made
+ * "zoom out to see everything" impossible (SMOKE-1: a needed 0.22 fit
+ * clamped up to 0.5); (2) the view snaps to whatever `fitScale` reports
+ * for as long as the user hasn't touched pan/zoom yet — the initial value
+ * arrives before regions/container settle into their final size, so a
+ * one-shot snap froze a transient, too-large scale (a Comandos region that
+ * opened below the fold). Re-snapping on every recompute until a real
+ * pan/zoom/keyboard-nav interaction fixes that without ever undoing the
+ * user's own view once they've touched it.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, RefObject } from "react";
@@ -36,29 +50,50 @@ const MAX_SCALE = 2.0;
 const ZOOM_STEP = 0.1;
 const PAN_STEP = 40;
 
-function clampScale(scale: number): number {
-  return Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
+/** The zoom-out floor: never above `MIN_SCALE`, but drops to `fitScale`
+ *  when a larger graph needs more room than `MIN_SCALE` alone allows (D5). */
+export function computeScaleFloor(fitScale: number | undefined): number {
+  return Math.min(MIN_SCALE, fitScale ?? MIN_SCALE);
 }
 
-export function useCanvasView(): UseCanvasViewResult {
+export function useCanvasView(fitScale?: number): UseCanvasViewResult {
   const [view, setView] = useState<CanvasView>({ x: 0, y: 0, scale: 1 });
   const panOrigin = useRef<{ pointerX: number; pointerY: number; viewX: number; viewY: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  // Flips true on the user's first real pan/zoom/keyboard-nav — never
+  // reset — so the fitScale snap effect below stops re-applying itself.
+  const userInteracted = useRef(false);
+  const markInteracted = useCallback(() => {
+    userInteracted.current = true;
+  }, []);
+  const floor = computeScaleFloor(fitScale);
   const prefersReducedMotion =
     typeof window !== "undefined" && typeof window.matchMedia === "function"
       ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
       : false;
+
+  const clamp = useCallback((scale: number) => Math.min(MAX_SCALE, Math.max(floor, scale)), [floor]);
+
+  // Snap to the fitted scale on every recompute while the user hasn't
+  // interacted yet — the initial open frames the whole graph (D5), and a
+  // later recompute (region positions settling, a window resize) keeps
+  // reframing it. Once `markInteracted` fires, this stops for good.
+  useEffect(() => {
+    if (fitScale === undefined || userInteracted.current) return;
+    setView({ x: 0, y: 0, scale: clamp(fitScale) });
+  }, [fitScale, clamp]);
 
   useEffect(() => {
     const element = containerRef.current;
     if (element === null) return;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
-      setView((previous) => ({ ...previous, scale: clampScale(previous.scale - Math.sign(event.deltaY) * ZOOM_STEP) }));
+      markInteracted();
+      setView((previous) => ({ ...previous, scale: clamp(previous.scale - Math.sign(event.deltaY) * ZOOM_STEP) }));
     };
     element.addEventListener("wheel", onWheel, { passive: false });
     return () => element.removeEventListener("wheel", onWheel);
-  }, []);
+  }, [clamp, markInteracted]);
 
   const handleBackgroundPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -66,9 +101,10 @@ export function useCanvasView(): UseCanvasViewResult {
       if (typeof event.currentTarget.setPointerCapture === "function") {
         event.currentTarget.setPointerCapture(event.pointerId);
       }
+      markInteracted();
       panOrigin.current = { pointerX: event.clientX, pointerY: event.clientY, viewX: view.x, viewY: view.y };
     },
-    [view.x, view.y],
+    [view.x, view.y, markInteracted],
   );
 
   const handleBackgroundPointerMove = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
@@ -89,32 +125,36 @@ export function useCanvasView(): UseCanvasViewResult {
     }
   }, []);
 
-  const handleKeyDown = useCallback((event: ReactKeyboardEvent<HTMLDivElement>) => {
-    switch (event.key) {
-      case "ArrowUp":
-        setView((previous) => ({ ...previous, y: previous.y + PAN_STEP }));
-        break;
-      case "ArrowDown":
-        setView((previous) => ({ ...previous, y: previous.y - PAN_STEP }));
-        break;
-      case "ArrowLeft":
-        setView((previous) => ({ ...previous, x: previous.x + PAN_STEP }));
-        break;
-      case "ArrowRight":
-        setView((previous) => ({ ...previous, x: previous.x - PAN_STEP }));
-        break;
-      case "+":
-      case "=":
-        setView((previous) => ({ ...previous, scale: clampScale(previous.scale + ZOOM_STEP) }));
-        break;
-      case "-":
-        setView((previous) => ({ ...previous, scale: clampScale(previous.scale - ZOOM_STEP) }));
-        break;
-      default:
-        return;
-    }
-    event.preventDefault();
-  }, []);
+  const handleKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      switch (event.key) {
+        case "ArrowUp":
+          setView((previous) => ({ ...previous, y: previous.y + PAN_STEP }));
+          break;
+        case "ArrowDown":
+          setView((previous) => ({ ...previous, y: previous.y - PAN_STEP }));
+          break;
+        case "ArrowLeft":
+          setView((previous) => ({ ...previous, x: previous.x + PAN_STEP }));
+          break;
+        case "ArrowRight":
+          setView((previous) => ({ ...previous, x: previous.x - PAN_STEP }));
+          break;
+        case "+":
+        case "=":
+          setView((previous) => ({ ...previous, scale: clamp(previous.scale + ZOOM_STEP) }));
+          break;
+        case "-":
+          setView((previous) => ({ ...previous, scale: clamp(previous.scale - ZOOM_STEP) }));
+          break;
+        default:
+          return;
+      }
+      markInteracted();
+      event.preventDefault();
+    },
+    [clamp, markInteracted],
+  );
 
   return {
     view,

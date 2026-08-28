@@ -1,0 +1,72 @@
+{
+  "req": "REQ-20260825-S9B-jerarquia-canvas",
+  "branch": "feat/integration-s1-s9",
+  "baseline_git_head": "c3c7edc",
+  "baseline_tests": {
+    "backend": 586,
+    "frontend": 123,
+    "total": 709,
+    "gates": "6/6 exit 0"
+  },
+  "phases_completed": [
+    "1+2",
+    "3"
+  ],
+  "scope_change": {
+    "de": "toggles + arcos + encuadre (analisis descartado)",
+    "a": "jerarquia del canvas derivada del mount",
+    "motivo": "El usuario reviso el prototipo original y pidio cablear la jerarquia igual, obteniendola de los elementos que instala kuraka mount. Los toggles eran una pieza menor; la causa del desorden es que el layout no tiene jerarquia (18 carriles por string crudo de **Phase:**)."
+  },
+  "causa_raiz_registrada": "El INPUT-S9-ayllu-map.md:50 (base de S9) omitio 2 de los 7 elementos que ROADMAP §A7 pedia (toggles skills/comandos, aristas ida-vuelta arqueadas), y ademas S9 nunca replico la jerarquia por regiones del prototipo. El orquestador tomo el INPUT como fuente completa y no cotejo la derivacion contra su origen. CLASE: artefacto derivado que pierde requisitos del original sin verificacion de la derivacion.",
+  "telemetry": [
+    {
+      "phase": "1+2-descartado",
+      "agent": "po-analyst",
+      "total_tokens": 110664,
+      "tool_uses": 12,
+      "budget_ok": false,
+      "budget_note": "1.58x de 40-70K. Trabajo DESCARTADO por cambio de alcance del usuario. No fue desperdicio total: su hallazgo del clamp MIN_SCALE (0.5 pisa el fitScale de 0.22) sobrevive como D5, y su analisis de D2 (los carriles se recalculan identicos) sigue siendo valido."
+    },
+    {
+      "phase": "1+2",
+      "agent": "po-analyst",
+      "total_tokens": 116292,
+      "tool_uses": 17,
+      "budget_ok": false,
+      "budget_note": "1.45x de 50-80K — bajo la banda de accion T0 (1.5x). Justificado: leyo el contrato, el servicio y los tests para especificar D1 con file:line reales.",
+      "produced": "REQ-20260825-S9B-jerarquia-canvas.md. GATE0 PROCEED-WITH-NOTES. D1-D5 resueltas. Story A (4a, 11 ACs) + Story B (4b, 13 ACs)."
+    },
+    {
+      "phase": "3",
+      "agent": "architect-reviewer",
+      "total_tokens": 123824,
+      "tool_uses": 15,
+      "budget_ok": false,
+      "budget_note": "OVER: 123,824 vs 40-70K = 1.77x del techo. T0 banda >1.5x -> causa registrada. CAUSA JUSTIFICADA: EJECUTO el clasificador completo contra el kuraka.md real antes de congelarlo (23 agentes -> 12 cycle / 3 entry / 7 on-demand / 1 unclassified), calibro 4 greps con su par CAL, y leyo el parity test entero para refutar una premisa. Ese empirismo es lo que encontro los 2 IMPORTANT; razonando no aparecian.",
+      "produced": "SCHEMA-FROZEN-REQ-20260825-S9B.md. Veredicto APPROVED_WITH_MINOR: 2 IMPORTANT (ambos resueltos DENTRO del freeze), 3 MINOR, 1 PRAISE."
+    }
+  ],
+  "decisiones": {
+    "D1": "BACKEND. AylluAgent += region (enum cerrado cycle|entry|on-demand|unclassified) + cyclePhase?. Habilitado sin fs nuevo: readSkillRaw ya existe (aylluRepository.ts:84) y kuraka.md esta en el vault. Leccion de AgentKey invertida: vocabulario cerrado a la SALIDA con funcion de clasificacion TOTAL.",
+    "D2": "Precedencia ESTRUCTURAL, no una regla: el marcador **Phase:** del cuerpo NUNCA es input de la region (solo alimenta el display). El bug de jira-ticket-sync queda imposible por construccion. pattern-detector -> unclassified; el fix correcto es UPSTREAM (anadirlo a la tabla del vault) y la app lo reclasifica sola sin tocar codigo.",
+    "D3": "Columna por numero de fase; misma fase apila vertical (4a sobre 4b); multi-fase first-wins (test-engineer a 2.5).",
+    "D4": "Comandos region propia ON; skills region propia OFF por defecto (~30 nodos = el ruido). Toggles con useState efimero: Q3 prohibe persistencia, no estado transitorio.",
+    "D5": "Piso del clamp -> min(MIN_SCALE, fitScale) en useCanvasView.ts:39-40. Cierra SMOKE-1."
+  },
+  "notas_gate0": {
+    "N1": "El AC anti-zustand debe apuntar al IMPORT, no a la palabra: 'zustand' aparece como DATO DE FIXTURE en ConfigCard.test.tsx:26,64,241 (es el store de otro proyecto). VERIFICADO por el orquestador: grep 'from \"zustand\"' -> 0 matches; grep 'zustand' -> 3 falsos positivos.",
+    "N2": "backend/tests/ayllu-parity.test.ts compara campo a campo contra kuraka-map.py. Los campos nuevos (region, cyclePhase) deben excluirse del diff de paridad — la referencia Python no los emite."
+  },
+  "pipeline_confirmado": "1+2 · 3 · 4a · 4b · 5 · 6.8 (el usuario confirmo la suma de 4a el 2026-08-25)",
+  "fuera_de_alcance": [
+    "Ola B (tenir agentes con overrides por proyecto) — ciclo aparte por decision del usuario.",
+    "Persistencia de layout / boton Reordenar (A9) — Q3 de S9 sigue vigente."
+  ],
+  "hallazgos_fase3": {
+    "F1_premisa_falsa_del_orquestador": "El orquestador afirmo en el prompt que ayllu-parity.test.ts 'compara campo a campo... o el test rompe'. ES FALSO: :76 declara agents: Array<{id: string}> y compara solo ids/conteos/edges/skillLinks/suite; anadir region NO puede romperlo. La premisa venia de la nota N2 del REQ y el ORQUESTADOR LA REENVIO COMO HECHO SIN ABRIR EL ARCHIVO. Es exactamente lo que R-CUERPO prohibe. Verificado despues por el orquestador: el claim del architect es correcto.",
+    "F2_cap_de_LOC": "ayllu-map.ts son 263 LOC; el clasificador estimado en 120-150 daria 385-415 contra max_file_loc: 400. El REQ decia 'local a ayllu-map.ts como helpers' y habria reventado el cap. Movido a backend/src/services/ayllu-classify.ts, con el set autorizado enmendado para que la Fase 5 no lo marque como violacion de alcance.",
+    "F3_cell_scoped": "HALLAZGO DEL EMPIRISMO: la 3a columna de la tabla on-demand contiene agentes DEL CICLO (security-reviewer, migration-reviewer, po-analyst, deployment-verifier). Un parser row-scoped los clasificaria como on-demand; el architect anoto que 'solo se salvaba por la precedencia, de casualidad'. Verificado por el orquestador leyendo kuraka.md:128-135. Congelado: extraccion CELL-SCOPED.",
+    "F4_instrumento_debil": "El AC B3 (sin ids cableados en graphLayout.ts) grepeaba solo 3 ids: un mapa curado que incluyera test-engineer o inti lo pasaba. Reforzado a los 23 ids, calibrado (limpio exit 1; control 10+ matches en kuraka.md)."
+  },
+  "decision_fragilidad_prosa": "Ni falla ruidosa ni silencio: degradacion VISIBLE en runtime + ROJO en test-time. Locators por nombre de header (nunca por numero de linea, inmunes a reordenar columnas); si un header cambia, esa fuente aporta cero y sus agentes caen a 'Sin clasificar', que se enciende en el canvas (200, nunca 500 — respeta 'empty no es error' y 'no silent failure'). Centinela en la suite de paridad: >=1 agente por region contra el vault real, conteo relativo, rojo en CI ante un header renombrado."
+}

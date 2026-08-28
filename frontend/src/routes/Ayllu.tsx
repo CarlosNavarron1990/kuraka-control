@@ -23,6 +23,7 @@ import type { AylluMap } from "@kuraka-control/contracts";
 import { useAylluMap } from "../api/ayllu.js";
 import { collectNodes, computeLayout, type GraphNodeKind, type LayoutPositions } from "../lib/graphLayout.js";
 import { GraphCanvas } from "../components/graph/GraphCanvas.js";
+import { AylluToggles } from "../components/graph/AylluToggles.js";
 import { NodeDetailPanel, type SelectedNodeDetail } from "../components/graph/NodeDetailPanel.js";
 import { PromptViewer } from "../components/graph/PromptViewer.js";
 import { AppShell } from "../components/AppShell.js";
@@ -106,28 +107,42 @@ interface AylluBoardProps {
   selectedKey: string | null;
   selectedDetail: SelectedNodeDetail | null;
   promptOpen: boolean;
+  showSkills: boolean;
+  showCommands: boolean;
   onSelect: (key: string) => void;
   onDragMove: (key: string, x: number, y: number) => void;
   onDeselect: () => void;
   onViewPrompt: () => void;
   onClosePrompt: () => void;
+  onToggleSkills: () => void;
+  onToggleCommands: () => void;
 }
 
-/** The loaded-state body: node index, canvas + detail panel, and the optional prompt modal. */
+/** The loaded-state body: toggles, node index, canvas + detail panel, and the optional prompt modal. */
 function AylluBoard({
   map,
   positions,
   selectedKey,
   selectedDetail,
   promptOpen,
+  showSkills,
+  showCommands,
   onSelect,
   onDragMove,
   onDeselect,
   onViewPrompt,
   onClosePrompt,
+  onToggleSkills,
+  onToggleCommands,
 }: AylluBoardProps) {
   return (
     <>
+      <AylluToggles
+        showSkills={showSkills}
+        showCommands={showCommands}
+        onToggleSkills={onToggleSkills}
+        onToggleCommands={onToggleCommands}
+      />
       <NodeIndex map={map} onSelect={onSelect} />
 
       <div className="flex gap-4 items-start">
@@ -138,6 +153,8 @@ function AylluBoard({
             selectedKey={selectedKey}
             onSelectNode={onSelect}
             onDragMove={onDragMove}
+            showSkills={showSkills}
+            showCommands={showCommands}
           />
         </div>
 
@@ -162,6 +179,10 @@ function useAylluBoardState(data: AylluMap | undefined) {
   const [positions, setPositions] = useState<LayoutPositions>({});
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [promptOpen, setPromptOpen] = useState(false);
+  // Toggle defaults (D4): skills OFF (~30 nodes of noise), commands ON.
+  // `useState` only — Q3 forbids PERSISTING this, not holding it in memory.
+  const [showSkills, setShowSkills] = useState(false);
+  const [showCommands, setShowCommands] = useState(true);
 
   useEffect(() => {
     if (data !== undefined) {
@@ -185,7 +206,20 @@ function useAylluBoardState(data: AylluMap | undefined) {
 
   const selectedDetail = data !== undefined && selectedKey !== null ? buildDetail(data, selectedKey) : null;
 
-  return { positions, selectedKey, promptOpen, selectedDetail, handleDragMove, handleSelect, setSelectedKey, setPromptOpen };
+  return {
+    positions,
+    selectedKey,
+    promptOpen,
+    showSkills,
+    showCommands,
+    selectedDetail,
+    handleDragMove,
+    handleSelect,
+    setSelectedKey,
+    setPromptOpen,
+    toggleSkills: () => setShowSkills((previous) => !previous),
+    toggleCommands: () => setShowCommands((previous) => !previous),
+  };
 }
 
 export function Ayllu() {
@@ -194,11 +228,15 @@ export function Ayllu() {
     positions,
     selectedKey,
     promptOpen,
+    showSkills,
+    showCommands,
     selectedDetail,
     handleDragMove,
     handleSelect,
     setSelectedKey,
     setPromptOpen,
+    toggleSkills,
+    toggleCommands,
   } = useAylluBoardState(data);
 
   return (
@@ -216,11 +254,15 @@ export function Ayllu() {
             selectedKey={selectedKey}
             selectedDetail={selectedDetail}
             promptOpen={promptOpen}
+            showSkills={showSkills}
+            showCommands={showCommands}
             onSelect={handleSelect}
             onDragMove={handleDragMove}
             onDeselect={() => setSelectedKey(null)}
             onViewPrompt={() => setPromptOpen(true)}
             onClosePrompt={() => setPromptOpen(false)}
+            onToggleSkills={toggleSkills}
+            onToggleCommands={toggleCommands}
           />
         )}
       </div>

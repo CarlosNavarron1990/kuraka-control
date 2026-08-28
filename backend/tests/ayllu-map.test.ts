@@ -307,6 +307,90 @@ describe("empty semantics (AC 13, S2.21-22)", () => {
   });
 });
 
+describe("region/cyclePhase stamping (S9B, SCHEMA-FROZEN-REQ-20260825-S9B §1.2)", () => {
+  it("an agent matched in kuraka.md's Phase-Map table gets its region + cyclePhase stamped", async () => {
+    const vaultRoot = mkVault();
+    writeMd(
+      vaultRoot,
+      "agents",
+      "story-refiner",
+      "---\nname: story-refiner\ndescription: x\nmodel: sonnet\nskills: []\n---\n\nbody\n",
+    );
+    writeMd(
+      vaultRoot,
+      "skills",
+      "kuraka",
+      "## Phase-Agent-Skill Map\n\n| Phase | Agent | Skill | Gate |\n|---|---|---|---|\n| 2. Story Refinement | `story-refiner` | `refine-stories` | User approves |\n",
+    );
+
+    const map = await buildAylluMap(vaultRoot);
+
+    expect(map.agents.find((a) => a.id === "story-refiner")).toMatchObject({
+      region: "cycle",
+      cyclePhase: "2",
+    });
+
+    fs.rmSync(vaultRoot, { recursive: true, force: true });
+  });
+
+  it("an agent absent from every kuraka.md table falls back to region 'unclassified' with no cyclePhase", async () => {
+    const vaultRoot = mkVault();
+    writeMd(
+      vaultRoot,
+      "agents",
+      "ghost-agent",
+      "---\nname: ghost-agent\ndescription: x\nmodel: sonnet\nskills: []\n---\n\nbody\n",
+    );
+    writeMd(vaultRoot, "skills", "kuraka", "## Phase-Agent-Skill Map\n\n| Phase | Agent | Skill | Gate |\n|---|---|---|---|\n");
+
+    const map = await buildAylluMap(vaultRoot);
+
+    const ghost = map.agents.find((a) => a.id === "ghost-agent");
+    expect(ghost?.region).toBe("unclassified");
+    expect(ghost?.cyclePhase).toBeUndefined();
+
+    fs.rmSync(vaultRoot, { recursive: true, force: true });
+  });
+
+  it("kuraka.md missing entirely -> every agent falls back to 'unclassified', 200-shaped map, never a throw (freeze §2.1/V3)", async () => {
+    const vaultRoot = mkVault();
+    writeMd(
+      vaultRoot,
+      "agents",
+      "solo-agent",
+      "---\nname: solo-agent\ndescription: x\nmodel: sonnet\nskills: []\n---\n\nbody\n",
+    );
+    // Deliberately no skills/kuraka.md written.
+
+    const map = await buildAylluMap(vaultRoot);
+
+    expect(map.agents.find((a) => a.id === "solo-agent")?.region).toBe("unclassified");
+
+    fs.rmSync(vaultRoot, { recursive: true, force: true });
+  });
+
+  it("a malformed-frontmatter (degraded) agent still gets classified from kuraka.md's tables, not forced to 'unclassified'", async () => {
+    const vaultRoot = mkVault();
+    writeMd(vaultRoot, "agents", "agent-bad-yaml", "---\nname: bad\nfoo: [unclosed\n---\n\nbody\n");
+    writeMd(
+      vaultRoot,
+      "skills",
+      "kuraka",
+      "## Phase-Agent-Skill Map\n\n| Phase | Agent | Skill | Gate |\n|---|---|---|---|\n| 3. Architect Review | `agent-bad-yaml` | `review-stories` | No BLOCKERS |\n",
+    );
+
+    const map = await buildAylluMap(vaultRoot);
+
+    expect(map.agents.find((a) => a.id === "agent-bad-yaml")).toMatchObject({
+      region: "cycle",
+      cyclePhase: "3",
+      model: "", // still degraded on its OWN fields — classification is independent
+    });
+
+    fs.rmSync(vaultRoot, { recursive: true, force: true });
+  });
+});
+
 describe("no-raw guarantee (AC 14, S2.23)", () => {
   it("the assembled map never carries a 'raw' field, even with non-trivial bodies mentioning 'raw' in prose", async () => {
     const map = await buildAylluMap(STATIC_FIXTURE_ROOT);
