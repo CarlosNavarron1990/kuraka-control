@@ -48,3 +48,22 @@ Rule: the smoke checklist carries one EC-V row per screen — the screen shows
 This is EC-N applied at the system boundary: an unexplained empty state on a
 resource the vault demonstrably populates is a FINDING even when every gate
 is green.
+
+## EC-G — geometry invariants are unobservable in jsdom (test plan, Phase 2.5 + smoke, Phase 6.8)
+
+jsdom has no layout engine. Any AC whose truth depends on a layout metric —
+pixel sizes, aspect ratios, computed scales/transforms, grid occupancy,
+viewport containment — is **stamped `EC-G` at test-planning time** and is NOT
+claimable by a unit/integration test (a green suite is vacuous for it).
+
+Every `EC-G` AC carries a **mandatory 6.8 measurement row**: a NUMBER read
+from the real DOM (`getBoundingClientRect`, the applied `transform` matrix,
+grid column occupancy arithmetic) compared against the expected value — never
+a visual impression.
+
+Evidence (4 consecutive cycles of 6.8 catching what the suite could not; 3 of
+them geometry): S9 SMOKE-1 (framing), INT-2 (live-boundary, the EC-V class),
+S9B defects 1-3 (fitScale 0.13 on a 4804px layout; an empty grid column with a
+backdrop 288px wider than its content; a transient 0.646 scale latched where
+0.447 was correct) — the suite was green in every case
+(SMOKE-REQ-20260825-S9B.md section 4).

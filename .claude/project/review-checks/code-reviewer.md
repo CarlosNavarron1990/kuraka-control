@@ -65,3 +65,13 @@ grow from retros.
   against the UNION tree. A merge falsifies comments that were true on each
   branch in isolation (`backend/src/routes/ayllu.ts:4` after 6f4ba83 — an
   R-CUERPO trap aimed at every future reader).
+
+## 11) Freeze behavior claims carry their body citation (the `readSkillRaw` class)
+
+Grep the freeze for behavior claims ("X wraps/validates/throws/handles…")
+that lack a `file:start-end` citation or an explicit `[SIN VERIFICAR]` mark.
+An unmarked behavior claim in the freeze is a FINDING: open the body and
+verify it, or demand the mark. Evidence: S9B's freeze asserted `readSkillRaw`
+wraps errors in types — it is a bare `fs.readFileSync` (raw ENOENT); the claim
+survived into Phase 4 because nobody had to cite the body
+(SMOKE-REQ-20260825-S9B.md section 5; rules/19 "Reenvio = afirmacion").

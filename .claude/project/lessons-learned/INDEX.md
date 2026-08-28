@@ -7,6 +7,8 @@ lesson gets an `LL-NNN-<slug>.md` file and a row here.
 |----|------|-------|--------------|----------|
 | [LL-001](LL-001-broken-evidence-chain.md) | 2026-08-24 | Broken evidence chain (vacuous green) — EC stamp is mandatory | RETRO-REQ-20260823-S9 | HIGH |
 | [LL-002](LL-002-uncalibrated-instrument.md) | 2026-08-24 | Uncalibrated instrument — CAL pair mandatory for ad-hoc verdicts | RETRO-REQ-20260824-INT | HIGH |
+| [LL-003](LL-003-derived-artifact-requirement-loss.md) | 2026-08-28 | Derived artifact loses source requirements — derivation coverage table mandatory | RETRO-REQ-20260825-S9B | HIGH |
+| [LL-004](LL-004-structural-precedence.md) | 2026-08-28 | Structural precedence — signatures that cannot receive the wrong input (positive pattern) | RETRO-REQ-20260825-S9B | PATTERN |
 
 ## Seed lessons carried from the framework (context, not incidents)
 - **Append-path correctness** — agent overrides must live at

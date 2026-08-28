@@ -1,262 +1,248 @@
-# Final Audit — REQ-20260824-INT-s1-s9
+# Final Audit — REQ-20260825-S9B-jerarquia-canvas
 
-**Cycle:** REQ-20260824-INT-s1-s9 — integrate `origin/feat/s1-registry-projects` (S1–S5c, 39 commits) with `feat/s12-design-system` (S12 + S9, 7 commits) into one product on `feat/integration-s1-s9`
-**Mode:** Reduced integration pipeline (1+2 combined per T3 · 3 · 4 · 5 · 6 · 6.8), user-approved
-**Date:** 2026-08-24
-**Pipeline as run:** 1+2 → 3 (T0 hard stop, re-cut = the freeze) → 4 → **6.8 (early, user-requested — process deviation, §4.6)** → 5 → 6 → 7
-**Outcome:** Shipped in 2 commits — `6f4ba83` (merge, **two parents verified**: `b6047d4` + `c242d25`) and `e207fe5` (cycle artifacts; **zero source files** — `git diff --name-only 6f4ba83..e207fe5` shows only `docs/` + `.claude/project/`). **706 tests (583 backend + 123 frontend) from a 53 + 28 baseline.** All 6 gates exit 0 with `grep -ci failed` = 0 in both logs (T7). Smoke PASS: full menu, "Agentes" → `/ayllu` inside the shell, Triage with 6 real findings. One MEDIUM pre-existing finding (INT-2, §4.5).
+**Cycle:** REQ-20260825-S9B — canvas hierarchy derived from the mount (`/ayllu`: 18 raw lanes → 5 titled regions, cycle ordered by phase)
+**Mode:** Normal reduced (1+2 combined · 3 · 4a · 4b · 5 · 6.8), user-confirmed 2026-08-25 (checkpoint `pipeline_confirmado`)
+**Date:** 2026-08-28
+**Pipeline as run:** [1+2 **discarded** by user scope change] → 1+2 → 3 → 4a → 4b → fix-run 1 (lost to API error) → 6.8-driven fix loop → 5 → fix-runs 2–3 → 6.8 PASS → 7
+**Outcome:** Shipped in 1 commit (`b1ad81b`, 30 files, +3,001/−187). **755 tests (604 backend + 151 frontend) from 709.** All 6 gates exit 0. Smoke PASS after 3 fix-runs it motivated (SMOKE-REQ-20260825-S9B.md §2), against the real vault in real Chromium: 12 cycle / 3 entry / 7 on-demand / 1 unclassified, applied scale 0.4456 vs 0.447 expected, zero hardwired ids **with positive control**.
 
 ---
 
 ## 0) Prior-Retro Application Check (RUN FIRST)
 
-Reconciled from my `patch-ledger` agent memory (last reconciled at S9's close), each row's evidence command re-run this audit — not re-derived from the prior RETRO.
+Reconciled from my `patch-ledger` agent memory (last reconciled at INT's close); every row's evidence command **re-run this audit**, outputs below — not re-derived from RETRO-INT.
 
 | Prior patch (file · change) | Applied? | Evidence (re-run this audit) |
 |-----------------------------|:--------:|------------------------------|
-| S12-A no-vault-sync guard (6 append files) | **YES (holding)** | `grep -c "Never sync the vault"` → `1` in all six |
-| S9 AP-4 EC-stamp convention | **YES** | `test -f test-evidence-chain.md` + `grep -c "EC-M"` → `1` |
-| S9 AP-5 post-mount checklist | **YES** | `grep -c "Post-mount checklist" final-auditor.append.md` → `1` |
-| S9 AP-6 react profile (`<Link>` idiom) | **YES** | `grep -c "<Link" .claude/stack-profiles/react.md` → `1` |
-| S9 AP-1/2/3 rules/17 (T1.1(f), T8 size, T4.1) | **YES, both copies** | `grep -c "T4.1"` → `1` mounted **and** vault |
-| S9 AP-7 control-byte rule | **YES** | `grep -c "ontrol bytes" typescript.md` → `2`; python NUL byte-count over `.claude/project/**` → `0` (positive control fired) |
-| S9 AP-8 LL-001 + INDEX row | **YES** | `grep -c "LL-001" INDEX.md` → `1` |
-| **Pre-cycle `chown` gate (S9 §7, "blocking")** | **NO — cycle ran anyway** | `stat -f '%Su' node_modules …` → **`root`** on all four trees. Consequence realized: the smoke needed the PF-1 `cacheDir` workaround **again** (5th manifestation, smoke §4) and `npm run build` stayed blocked (PF-3, smoke §6) |
-| SEC-3 size bound on doc reads | **NO (no S1/S2-registered-project reads happened; still a hard prerequisite)** | `grep -n 'MAX_.*SIZE' aylluRepository.ts` → no size bound (the `statSync` at :34 is the vaultRoot check, not a cap) |
-| detect-patterns run (recommended at S9 close, 10 retros) | **NO** | `RECURRING-ISSUES.md` header still "Pass 1", `grep -c 'S9\|20260823'` → `0` — covers 5 retros; **6 newer retros exist** |
+| INT AP-1 CAL-pair convention | **YES — and load-bearing** | `grep -c "CAL pair" instrument-calibration.md` → `3`. Second consecutive cycle in use: Phase 3 calibrated 4 greps with it (checkpoint F4) |
+| INT AP-2 review-check §10 | **YES** | `grep -c "^## 10" review-checks/code-reviewer.md` → `1` |
+| INT AP-3 git-merge discipline | **YES** | `grep -c "MERGE_HEAD" git-merge-discipline.md` → `5` |
+| INT AP-4 EC-V smoke rule | **YES** | `grep -c "EC-V" test-evidence-chain.md` → `2` (pre-edit) |
+| INT AP-5 rules/19 items 3–4 (framework, mirrored) | **YES, both copies** | `grep -c "Exit-code provenance"` → `1` mounted **and** vault; `diff -q` → identical |
+| INT AP-6 LL-002 + INDEX row | **YES** | `grep -c "LL-002" INDEX.md` → `1` |
+| **INT-2** (registry schema drift, HIGH) | **CLOSED** | `grep -n 'registry.md' projectRegistry.ts` → reads `projects/<slug>/registry.md` (`:63`), per-entry fault tolerance (`:78`) |
+| **SMOKE-1** (initial graph framing, carried since S9) | **CLOSED by this cycle** | D5 clamp floor `min(MIN_SCALE, fitScale)` + smoke row 6: applied scale `0.4456` vs `0.447` expected, 5 regions `dentro: true` |
+| Pre-cycle `chown` gate | **NO — 3rd cycle running root-owned** | `stat -f '%Su'` on the 4 trees → `root` ×4, again |
+| stash@{0} `int-merge-typescript-md-wip` drop | **NO** | `git stash list` → still present |
+| SEC-3 size bound on doc reads | **NO** | `grep -n 'MAX_.*SIZE' aylluRepository.ts` → no size bound |
+| detect-patterns run | **NO — 3rd deferral** | 11 retros on disk (12 with this one); `grep -c 'S9\|INT' RECURRING-ISSUES.md` → `0` (still Pass 1 over 5 retros) |
 
-**Framework debts (counters for `/kuraka-harvest` — NOT appliable from this consumer project):**
+**Framework debts (counters for `/kuraka-harvest` — NOT appliable from this consumer project; each re-verified this audit):**
 
-- `OPEN FRAMEWORK DEBT` **FD-16** — vault `rules/16` namespaced/non-destructive rewrite. **Proposed in 3 retros: S12, S9, INT** (re-verified: vault `rules/16:61,68` still `rsync -a --delete` into shared paths; mounted copy identical). Past must-apply for two cycles. Mitigating fence still holding: zero subagent vault writes again this cycle (this RETRO written in-repo; the only vault writes are §6's rule-16-mandated mirror edits).
-- `OPEN FRAMEWORK DEBT` **FD-ARKI** — arki seeds ESLint v9 flat config. **Proposed in 3 retros: S12, S9, INT** (`grep -ci 'eslint.config' <vault>/agents/arki.md` → `0`).
-- `OPEN FRAMEWORK DEBT` **FP-1** — `gate_integrity.py` statement-boundary + quote-aware pipe scan. **Proposed in 2 retros: S9, INT** (`grep -c statement <vault>/hooks/gate_integrity.py` → `0`). At the ≥2 gate as of this retro.
-- `OPEN FRAMEWORK DEBT` **FP-2** — split 3.9 into 3.9-early + 3.9-delta. **Proposed in 2 retros: S9, INT** (`grep -c '3.9-early'` → `0` in `skills/kuraka.md` and `kuraka-policies.md`). This cycle adds evidence: the un-enforced "blocking" chown gate (row above) is exactly what a mandatory 3.9-early environment check would have caught before Phase 1 — a retro guardrail written in prose did not hold, again.
+- `OPEN FRAMEWORK DEBT` **FD-16** — vault `rules/16` namespaced/non-destructive rewrite. **Proposed in 4 retros: S12, S9, INT, S9B** (`rules/16:61,68` still `rsync -a --delete`). Three cycles past must-apply. Fence held again: this RETRO written in-repo; the only vault writes are §6's rule-16 mirror edits.
+- `OPEN FRAMEWORK DEBT` **FD-ARKI** — arki seeds ESLint v9 flat config. **Proposed in 4 retros** (`grep -ci 'eslint.config' arki.md` → `0`).
+- `OPEN FRAMEWORK DEBT` **FP-1** — `gate_integrity.py` statement-boundary pipe scan. **Proposed in 3 retros: S9, INT, S9B** (`grep -c statement` → `0`). Past must-apply.
+- `OPEN FRAMEWORK DEBT` **FP-2** — 3.9-early/3.9-delta split. **Proposed in 3 retros** (`grep -c '3.9-early' skills/kuraka.md` → `0`). Past must-apply. New evidence: the chown gate failed to block a **third** cycle.
+- `OPEN FRAMEWORK DEBT` **FP-3** — control-byte PostToolUse hook. **Proposed in 2 retros: INT, S9B** — **at the must-apply gate** (`ls hooks/` → no control-byte hook). This cycle: 0 new NUL incidents (all §6 writes byte-checked at 0, positive control fired) — detection discipline holding, prevention still absent.
+- `OPEN FRAMEWORK DEBT` **FP-4** — "freeze-content mode" in `kuraka-policies.md`. **Proposed in 2 retros: INT, S9B** — at the gate (`grep -c 'freeze-content'` → `0`). §5.1 of this retro adds the budget-model evidence.
 
-Gate satisfied: every un-applied **project-layer** item is either applied (none were pending) or carries an explicit status above with the user-facing escalation in §7 (the `chown` needs `sudo` — a user action, not an agent apply). Framework items carry incremented counters. Ledger memory updated at close.
+Gate satisfied: every prior project-layer patch is applied and verified; the three NO rows are user actions (`sudo chown`, stash drop) or an orchestrator step (detect-patterns — escalated to must-run, closing note) with commands restated in §7. Ledger memory updated at close.
 
 ---
 
 ## 1) Summary
 
-- **Total iterations:** **low.** Zero user-correction loops on the deliverable. One orchestrator self-correction loop *before Phase 1* (the "0 conflictos" false premise, §4.1 case 1 — corrected publicly in DIGEST-INT §B after the user had already approved the pipeline on it).
-- **Main causes of rework:** (a) the false-premise outline correction; (b) a `git stash` mid-merge that destroyed `MERGE_HEAD` (caught by orchestrator verification, §4.3); (c) two more raw-NUL incidents (4th overall, §4.2) — both self-caught in-phase; (d) normal review surface (2 notable MINORs, no fix-run needed — APPROVED_WITH_MINOR).
-- **Estimated preventable iterations:** **~0.5 loop** — the outline correction. R-CONTROL existed and was violated by its own framework's orchestrator; §6 ships the mechanical form (CAL pair) because the prose form demonstrably did not hold.
-- **Headline:** the **uncalibrated-instrument family hit five times in one cycle** (§4.1) — including a false premise the user approved a pipeline on, and a freeze that fixed one dead gate while writing another. This is S9's vacuous-green family aimed at ad-hoc instruments instead of tests. §6 ships the CAL pair as a table check (LL-002).
-- **Budget:** 563,308 tokens across 4 billed runs + 2 orchestrator phases at 0. One T0 **hard stop** correctly operated at Phase 3 (2.07×) — and §5.1 rules that this overrun *bought* Phase 4's in-band run.
+- **Total iterations:** **medium.** One user scope change that **discarded a full Phase 1+2 analysis** (110,664 tokens), plus 3 smoke-motivated fix-runs (one additionally lost to an API error). Zero corrections against the final deliverable.
+- **Main causes:** (a) **the root cause** — `INPUT-S9-ayllu-map.md:50` lost 2 of ROADMAP §A7's 7 elements and the prototype's region hierarchy, every gate validated against the INPUT, and the loss surfaced only when the user re-opened the prototype (§4.1); (b) three geometry defects invisible to jsdom, found only by 6.8 measurement (§4.2); (c) two false premises forwarded/frozen without opening the body (§4.3).
+- **Estimated preventable iterations:** **~1.5 loops** — the discarded analysis + the scope-change replan were fully preventable by a derivation check that did not exist (now does: R-DERIVA, §6); the 6.8 fix loop was NOT preventable by any test (jsdom has no layout engine) — its cost is the price of the only instrument that can see geometry, and defect 1 was even predicted in writing by the implementer.
+- **Headline:** a **new failure class**, distinct from CAL: not a miscalibrated instrument but a **missing** one — nothing verified that a derived artifact conserved its source's requirements. Cost: one entire cycle (S9B exists because S9 shipped an incomplete derivation as if complete). §6 ships the mechanical form (coverage table + 0-token count check), per this project's standing evidence that prose does not hold.
+- **Budget:** 1,156,440 recorded tokens across 8 recorded runs (9 invocations; fix-run 1 unrecorded, API error). Re-derived against the policy bands: **7 of 8 recorded runs over target** (the cycle record said 6 of 9 — the delta is Phase 5 at 1.29× of the 70–120K band). §5.1's verdict: the bands mis-price empirical phases; the only unambiguous waste traces to the derivation gap, not to any overrun.
 
 ---
 
 ## 2) Timeline of Rework
 
-Root causes cite the checkpoint (`REQ-20260824-INT-s1-s9-state.json`), DIGEST-INT §B, the smoke doc, or a commit body. Commit-body verification lines are **orchestrator reproductions**, not agent self-reports (both bodies say so explicitly).
+Root causes cite the checkpoint (`REQ-20260825-S9B-state.json`), the smoke doc, the commit body (`b1ad81b` — its verification list is orchestrator reproductions, stated in-body), or a command run this audit. HOOK-LOG.jsonl bounds the wall-clock (9 agent rows for this cycle: po-analyst 02:24/02:48, architect 02:58, backend-dev 11:27, frontend-dev 11:36/12:00 on 08-25; code-reviewer 22:54, frontend-dev 23:01/23:21 on 08-28).
 
 | Phase | Issue | Root Cause | Preventable? | Fix |
 |-------|-------|-----------|--------------|-----|
-| 0 (outline) | "0 conflictos reales" announced; user approved the pipeline on it. Real: 8 hunks in 5 files | `grep "^<<<<<<<"` over legacy `merge-tree` output which emits `+<<<<<<<` — a zero-match verdict with no positive control, R-CONTROL violated by the orchestrator itself (DIGEST §B: "el séptimo caso de esta familia") | **Yes** | Corrected in DIGEST §B before Phase 1; the merge was re-simulated by executing it. Mechanical fix: CAL pair (§6 AP-1/AP-5) |
-| 0 (outline) | ESLint config measured `exit=2` both sides — near-ruled "broken" | `ERR_MODULE_NOT_FOUND` from the measuring environment, not the config (§4.1 case 2) | Near-miss (self-caught) | Exit-code provenance clause now in rules/19 item 3 (§6 AP-5) |
-| 3 | 165,448 tok = 2.07× → **T0 hard stop** | Freeze demanded EXACT final content of 6 conflicted files with no union tree to read — every check needed `git show` per side (checkpoint `budget_note`; 5,013 tok/tool-use over 33 uses = genuine exploration, T10 detector negative) | **By design in hindsight** — §5.1 verdict | The re-cut WAS the freeze (checkpoint `recorte_para_fase_4`): Phase 4 read the freeze alone and ran in band |
-| 3 | U-2 frozen as a dead gate (3 doc-comment hits, can never pass) — **while fixing I-7, S9's dead gate** | Authored instrument never calibrated against the tree it gates (§4.1 cases 3–4) | **Yes** | Caught by Phase 5 re-running it (e207fe5). CAL pair calibration-at-authoring now mandatory (§6) |
-| 4 | `git stash` during the in-progress merge deleted `MERGE_HEAD` — the merge commit would have had ONE parent | Developer parked WIP with stash, unaware stash mutates merge state; nobody knew this repo is a vault **submodule** (`.git` is a file → `gitdir: ../.git/modules/kuraka-control`, verified this audit) | **Yes** | Orchestrator detected on verification, restored `MERGE_HEAD`; `6f4ba83` has both parents (reproduced: `git rev-list --parents -n 1`). Convention shipped (§6 AP-3) |
-| 4 | Raw NUL written into `typescript.md` — **the file that contains the rule banning raw NULs** (4th occurrence overall; architect had reproduced it in the freeze in Phase 3, 3rd) | Not an agent "choosing" a delimiter this time: a `U+0000` in the tool-call JSON decodes to a raw NUL on write (checkpoint `NUL_reproducido`) — the injection point is **below the agent's intention**, so the convention can only detect, never prevent | Partially (detection worked) | Both self-caught and fixed in-phase — AP-7's byte-count habit converted silent→self-caught. Preventive form = a deterministic hook (§6 FP-3, proposed) |
-| 6.8 | INT-2: main screen shows **0 of 32 projects** | Pre-existing schema drift, not the merge: `projectRegistry.ts:53` filters flat `projects/*.md`; the vault migrated to `projects/<slug>/registry.md` (32 dirs). Attribution verified: reader unchanged since `be2d476`; the vault evolved after S1 — S9's own Phase-7 `kuraka-backup.py` wrote the new scheme (smoke §5) | No test could catch it — all suites are fixture-bound | Follow-up story (high priority, §7). EC-V smoke rule shipped (§6 AP-4) |
+| 1+2 (first run) | Full analysis (110,664 tok) **discarded** by user scope change: "toggles + arcos + encuadre" → "jerarquía derivada del mount" | `INPUT-S9-ayllu-map.md:50` omitted 2/7 ROADMAP §A7 elements + the region hierarchy; orchestrator took the derived INPUT as the complete source; **all gates validated against the INPUT, none against its origin** (checkpoint `causa_raiz_registrada`) | **Yes** — a coverage-table count check at derivation time costs ~0 and catches exactly this | R-DERIVA + `derivation-coverage.md` (§6 AP-1/AP-4). Salvage was real: D5 (clamp) and the D2 lane analysis survived into the new REQ (checkpoint `budget_note`) |
+| 3 | Orchestrator premise **false**: "ayllu-parity.test.ts compara campo a campo" — forwarded from REQ note N2 **without opening the file** | R-CUERPO violated by the forwarder: re-asserting a note as fact. Reality: `agents: Array<{ id: string }>` (claim cited `:76` pre-cycle; **re-verified this audit at `:83`** post-cycle — body confirmed, line drifted) | **Yes** | Caught by architect EXECUTING/reading the test (checkpoint F1); "Reenvío = afirmación" now in R-CUERPO (§6 AP-4) |
+| 3 | REQ's "helpers locales en ayllu-map.ts" would break `max_file_loc: 400` (263 + 120–150 estimated) | Placement decided without the arithmetic | Yes (cheap) | Caught pre-freeze (F2): `ayllu-classify.ts` created (5.2K, verified on disk), authorized set amended so Phase 5 wouldn't flag it |
+| 4b → 6.8 | Defect 1: 4804px layout, fitScale **0.13**, illegible | Absolute positions for ~30 skill nodes; **predicted by the implementer and left in writing as a revisable decision** (smoke §4) | Partially — the prediction was the correct behavior; jsdom cannot assert it | Fix-run: derived grid → 1696px, 0.38 |
+| 6.8 | Defect 2: 14 commands / 8 columns → last column **empty**, backdrop 288px wider than content | Grid arithmetic never measured; suite green (jsdom) | No test could catch it | `columnCount` recomputed after `rows` (fix-run) |
+| 6.8 | Defect 3: applied scale **0.646** vs 0.447 correct (44% over) | Snap latched the FIRST measured fitScale, before regions positioned — a transient read as final | No test could catch it; only the DOM `transform` showed it | Re-snap until first real user interaction (fix-run). EC-G now stamps this class at planning time (§6 AP-2) |
+| fix loop | Fix-run 1 lost entirely (API error, tokens unrecorded) | Infrastructure, not process | No | Re-launched as fix-run 2 |
+| fix loop | Fix-runs 2–3 at 108,762 / 98,947 vs T10's 30–50K re-run target (2.2× / 2.0×) | Geometry fixes need the component + layout context; but no `tool_uses` recorded, so the T10 re-paste detector is **not computable** — telemetry debt (§8) | Partial | Next cycle: record `tool_uses` for fix-runs so the detector can rule |
+| 5 | Freeze premise **false**: "readSkillRaw envuelve errores en tipos" — it is bare `fs.readFileSync` (re-verified this audit: `aylluRepository.ts` `readRawFile` is a naked `readFileSync`, raw ENOENT) | The freeze asserted behavior from a name, not the body — R-CUERPO, inside the artifact that gates Phase 4 | **Yes** | Caught in-cycle by an agent reading the body (smoke §5; the cycle record does not name which agent — soft spot, Confidence) |
 
 ---
 
 ## 3) Agent Findings
 
-### orchestrator (Phases 0/6/6.8, 0 subagent tokens)
+### orchestrator (derivation + premise forwarding; also the cycle's best instrument)
 
-- **What failed (the cycle's most instructive failure):** violated R-CONTROL in its own outline — a zero-match verdict ("0 conflictos") with no positive control, presented to the user as a decision premise (the T9.1 class: "un usuario que decide sobre una premisa falsa no ha decidido"). Also proposed a wrong review oracle (remote-side equality) that would have flagged all 59 local-only-change files as anomalies — the architect corrected it to "each file equals the side that CHANGED it" (checkpoint `oraculo_corregido`). Credit: both were corrected in the record, publicly, before they could bill anything downstream.
-- **What went right (a lot):** re-simulated the merge by executing it when the grep was proven broken; caught the lost `MERGE_HEAD` and restored it (and discovered the submodule fact no agent knew); Phase 6 coverage integrity at 0 tokens (`comm -23` both directions: no test file lost from either branch, 33 files = 9 + 26 − 2 shared); T7 held exactly (gates unpiped, absence-of-"failed" asserted); re-derived the disputed `--ag-` count in both trees (25 now AND at `b6047d4` — the freeze's "24" was imprecise, no introduced defect); NUL byte-counts at 0 over the four trees (commit body).
-- **Instruction update:** the CAL pair (§6) — the mechanical form of the discipline the orchestrator already follows for *agents'* claims (T9), now binding for its **own** instruments.
+- **What failed:** (1) took `INPUT-S9-ayllu-map.md` as the complete source and never checked the derivation against ROADMAP §A7 — the cycle's root cause; (2) forwarded REQ note N2 as fact without opening `ayllu-parity.test.ts` — the **third orchestrator premise refuted in three consecutive cycles** (S9's "raw: True" substring, INT's "0 conflictos", S9B's parity claim). The pattern outlived R-CONTROL items 1–2 and T9.1 because each incident is a *forward*, not an original claim — the existing rules bind claims you originate; nothing bound claims you relay. That hole is now closed mechanically: "Reenvío = afirmación" (§6 AP-4) makes relaying an unmarked claim identical to asserting it.
+- **What went right (a lot):** N1 — verified the anti-zustand AC's target itself, found 3 fixture false-positives, and re-aimed the AC at the import (checkpoint, grep outputs pasted); ran the 6.8 measurement loop that caught defects 2–3 (bounds, grid arithmetic, DOM transform — commit body's verified list); the zero-hardwired-ids check **with positive control** (23 ids found in kuraka.md by the same loop); classification verified against the real vault.
+- **Instruction update:** R-DERIVA + reenvío rule (§6, applied). Both are framework-tier rules because the failure is the orchestrator's, not any subagent's.
 
-### po-analyst (Phase 1+2 combined per T3 — 85,396 tok, in band)
+### po-analyst (1+2 discarded 110,664 · 1+2 real 116,292, 1.45×)
 
-- **What went right:** 7 tool uses, zero re-derivation — the digest did its job (telemetry `budget_note`). Real analytical catch: the digest §G named TWO divergent untracked files but the prompt only asked to reconcile `typescript.md`; it spotted that `RETRO-REQ-20260625-S5b-2.md` would be orphaned and added AC A7 (checkpoint `catch`). That AC later let the architect determine the local copy was byte-identical to the S5c retro — an erroneous copy, resolved deterministically.
+- **What failed:** nothing of its own — the discarded run executed the scope it was given; the scope was wrong upstream. The second run's 1.45× stayed below the T0 action band with cause recorded (checkpoint: read the contract, service, and tests to give D1 real `file:line`).
+- **What went right:** salvage — the discarded run's MIN_SCALE clamp finding survived as **D5 and closed SMOKE-1**, a two-cycle-old defect (§0); its D2 lane analysis fed the new REQ. Discarded ≠ wasted, and the checkpoint says so explicitly (`budget_note`).
+- **Instruction update:** none. The derivation check (AP-1) protects its input, which is what actually failed.
+
+### architect-reviewer (Phase 3 — 123,824, 1.77×, cause recorded per T0)
+
+- **What went right (the cycle's strongest phase):** **executed** the classifier against the real `kuraka.md` before freezing — second consecutive cycle using the CAL pair, second consecutive cycle with **zero dead gates frozen** (vs 2 frozen dead gates in the 2 cycles before it existed). Empiricism found what reasoning could not (checkpoint: "razonando no aparecían"): **F3** — the on-demand table's 3rd column contains CYCLE agents; a row-scoped parser misclassifies them, "solo se salvaba por la precedencia, de casualidad" → froze CELL-SCOPED extraction (orchestrator re-verified at kuraka.md:128-135); **F4** — the B3 AC grepped only 3 ids, a curated map including `test-engineer` would pass → reinforced to all 23, calibrated (clean exit 1; control 10+ matches); **F1** — refuted the orchestrator's parity premise by reading the body; **F2** — the LOC-cap arithmetic.
+- **What failed:** froze the `readSkillRaw` error-wrapping claim without opening the body — an R-CUERPO violation inside the freeze, the same edge (instrument/premise fidelity vs content fidelity) as INT's U-2. The CAL pair covers instruments it *writes*; it did not cover behavior claims it *asserts*. §6 AP-3's review row extends the check.
+- **Instruction update:** review-checks §11 (§6 AP-3): every behavior claim in a freeze carries its `file:start-end` or the `[SIN VERIFICAR]` mark; the reviewer greps the freeze for unmarked behavior claims.
+
+### backend-developer (4a — 153,902, in band 100–200K)
+
+- **What went right:** D1/D2 implemented as designed — closed enum at the output with a TOTAL classification function (zod can never reject), header-name locators immune to column reorder, and the **structural precedence** signature (`classifyAgents(kurakaRaw, agentIds)` — no bodies in, so `**Phase:**` cannot enter) that makes the jira-ticket-sync bug impossible by construction (commit body). LL-004 records the pattern (§6 AP-5).
 - **What failed:** nothing recorded.
-- **Instruction update:** none. Positive reinforcement: reading the digest's inventory against the prompt's ask — not just executing the ask — is the bar.
 
-### architect-reviewer (Phase 3 — 165,448 tok, 2.07×, T0 hard stop)
+### frontend-developer (4b — 289,293, 1.45× of the 200K ceiling · fix-runs 2–3 over T10)
 
-- **What went right (high value):** **K2 BLOCKER** — the remote `backend/src/index.ts` is a `createApp()` factory with no top-level `listen`, and two test files import it counting on that; keeping the local S9 shape would have shipped a merge that compiles but breaks (checkpoint `K2_BLOCKER`). Caught **I-7** — S9's frozen grep is a dead gate in the union tree (16 legit hits vs the frozen 2-hit cap) — and re-pinned it with a positive control. Corrected the orchestrator's oracle for 59 files. Resolved the S5b-2 retro divergence deterministically (byte-identity). Self-caught its own NUL reproduction while writing the freeze.
-- **What failed:** while fixing one dead gate it froze another — its own U-2 returns 3 doc-comment hits and can never pass (e207fe5). Same defect, same phase, same artifact. Also the imprecise "24" `--ag-` count. Both are §4.1's family: content fidelity was excellent (K2/K5 byte-faithful per Phase 5), **instrument** fidelity was the weak edge.
-- **Instruction update:** §6 AP-2 — the freeze's grep ACs ship with their CAL pair, and the reviewer verifies the pair as a table. No budget patch: §5.1 rules the overrun was the right trade, and the T0 ladder handled it correctly.
+- **What went right:** **predicted defect 1 and left it in writing as a revisable decision** instead of hiding it (smoke §4) — exactly the honest-uncertainty behavior the framework wants; the fix loop then converged in 3 runs with zero regressions (755 tests stayed green through all three).
+- **What failed:** the absolute-position layout for ~30 nodes shipped despite its own prediction — a predicted defect could have been a **question at the gate** instead of a post-smoke fix-run. Fix-runs 2–3 doubled T10's re-run target; without `tool_uses` the re-paste detector cannot rule (§8 debt).
+- **Instruction update:** one line in its append (§6 AP-6): a defect you predict in an AC-relevant dimension is raised at the phase gate as a question, not only recorded as a note.
 
-### backend-developer (Phase 4, the merge — 184,957 tok, in band)
+### code-reviewer (Phase 5 — 154,756, 1.29× of 70–120K)
 
-- **What went right:** implemented a 64-file, +17,730-line integration from the freeze alone (checkpoint `recorte_para_fase_4`) with **zero unexpected conflicts** (6f4ba83); 706 tests from a 53+28 baseline; INT-1 (AppShell wrap) exactly like the other four pages, with the R9 contradiction (GraphCanvas.test.tsx needs MemoryRouter) surfaced and explicitly authorized rather than silently done; reconciled `typescript.md` with all THREE rules where a naive merge would have lost half (6f4ba83 body).
-- **What failed:** `git stash` during the in-progress merge — destroyed `MERGE_HEAD` (§4.3); wrote a raw NUL into `typescript.md`, the file carrying the anti-NUL rule (self-caught, §4.2). The stash (`stash@{0}: int-merge-typescript-md-wip`) is still un-dropped (verified this audit) — carried to §7.
-- **Instruction update:** §6 AP-3 (`git-merge-discipline.md`): MERGE_HEAD invariant, two-parent check, submodule fact, stash hygiene.
-
-### code-reviewer (Phase 5 — 127,507 tok, 1.06×)
-
-- **What went right:** APPROVED_WITH_MINOR with the two findings that close this retro's loop: **U-2 is a dead gate** (re-ran it: 3 hits, all doc comments — Phase 3's instrument caught by Phase 5's discipline of running instead of reading), and **`ayllu.ts:4` carries a comment falsified by the merge** ("the only file that reads env.vaultRoot" — true in the isolated S9 tree, false in the union with 9 readers): an R-CUERPO trap aimed at every future reader (e207fe5). Confirmed K2/K5 byte-fidelity to the freeze and A-1 applied at all 3 sites; **proved** (not asserted) the GraphCanvas.test.tsx out-of-scope change inert — PromptViewer tests pass without Router before the merge and with it after. The T8/T9 digest cut the review from 17,730 lines to the 10 hand-edited files.
-- **What failed:** nothing material.
-- **Instruction update:** §6 AP-2 formalizes both catches as standing checklist rows (§10) so they stop depending on this reviewer having a good day — the same move S9 made with EC-I.
+- **What went right:** review ran against the union of 4a+4b+fix context and passed a surface where the smoke later confirmed classification, ids, and a11y claims (toggles `aria-pressed`, `role="group"` — smoke rows 3–8 all held).
+- **What failed:** nothing material recorded in the cycle record this audit read.
 
 ---
 
 ## 4) Systemic Issues
 
-### 4.1 (HEADLINE) — Five uncalibrated instruments in one cycle; twelve in two
+### 4.1 (HEADLINE) — The derivation that lost requirements: a MISSING instrument, not a broken one
 
-The five (DIGEST §B, checkpoint `I7_gate_muerto`, e207fe5):
+`INPUT-S9-ayllu-map.md:50` enumerates 7 file-level items — and omitted 2 of the 7 elements ROADMAP §A7 asked for (skills/commands toggles, arced round-trip edges), plus the prototype's region hierarchy (checkpoint `causa_raiz_registrada`; the INPUT's own §3 table re-read this audit). S9 built on it; every S9 gate validated against the INPUT; the loss surfaced only when the **user** re-opened the prototype. Cost: the entire S9B cycle exists to restore what the derivation dropped, plus 110,664 discarded tokens.
 
-1. **`grep "^<<<<<<<"` over legacy `merge-tree`** (emits `+<<<<<<<`) → "0 conflictos" — a pattern that could never match, feeding a user decision.
-2. **ESLint `exit=2`** nearly read as "broken config" — it was the instrument's own `ERR_MODULE_NOT_FOUND`.
-3. **I-7** (S9 freeze): a grep whose 2-hit cap was true in the authoring tree and false in the union tree it ended up gating.
-4. **U-2** (INT freeze): a grep that can never pass — authored *while correcting case 3*.
-5. Case 4 detected only because Phase 5 **ran** the instrument instead of reading it.
+This is a **new class**. CAL (LL-002) fixes instruments that exist and lie. Here nothing lied — **nothing existed**: no check that a derived artifact conserves its source. The mechanical form (per this project's 8-cycles-of-prose evidence, and my standing mandate: checkable rules, never prose):
 
-Add S9's six vacuous-green traps (LL-001) and the orchestrator's "raw: True" substring false positive: **twelve incidents in two consecutive cycles, one shape** — *a verdict produced by an instrument never shown able to both fire and stay silent*. S9 solved it for tests (EC stamp: a table the reviewer checks). These five are **not tests** — they are ad-hoc verifications in outlines, freezes, and diagnostics, and R-CONTROL's prose form was violated by the framework's own orchestrator *after* the rule existed. Per this project's standing evidence (T0's 8-cycles-of-prose history), the fix must be mechanical:
+**R-DERIVA (shipped, §6):** every derived artifact ends with a coverage table — one row per enumerable source item, disposition `INCLUIDO(line) | EXCLUIDO(user decision cited) | DIFERIDO(FU-id)`; the orchestrator runs the **row-count == source-item-count** check at 0 tokens **with the source open**; GATE0 opens the source at least once per cycle; structural sources (a prototype's hierarchy) get one explicit `estructura:` row so they cannot be silently absent. No table → the artifact does not enter Phase 1. Framework rule in rules/19 (mirrored); operational format in `conventions/derivation-coverage.md`; LL-003.
 
-**The CAL pair (shipped, §6):** every ad-hoc verdict carries `[CAL hit: … miss: …]` — a pasted run where the instrument FIRES (planted violation / known-positive) and a pasted run showing the clean state on the tree it gates; exit-code verdicts carry stderr provenance (`ERR_MODULE_NOT_FOUND`/`ENOENT`/127 = INSTRUMENT-BROKEN, never RED); authored-for-later instruments (frozen grep ACs, gates) are calibrated at authoring **and re-calibrated when the gated tree diverges from the authoring tree** — the exact mechanism of cases 3 and 4. The reviewer verifies the pair as a **table check** (review-checks §10), the freeze cannot ship a grep AC without both runs pasted, and rules/19 R-CONTROL now carries items 3–4 (framework, vault-mirrored). This is T7's "every gate must be provably falsifiable" extended from pipeline gates to every instrument that renders a verdict.
+### 4.2 — Fourth consecutive 6.8 catch of suite-invisible defects; third that is geometry → EC-G
 
-### 4.2 — The NUL byte, fourth occurrence: the rule detects; it cannot prevent
+S9: SMOKE-1 (framing). INT: INT-2 (live boundary). S9B: **three** defects — 4804px/fitScale 0.13, the empty grid column with a 288px-wider backdrop, the latched transient 0.646 scale — with the suite green all three times, because jsdom has no layout engine (smoke §4). Defects 2 and 3 appeared **only by measuring** (grid arithmetic; the DOM `transform`).
 
-S9: twice (story + production source). This cycle: the architect writing the freeze, and the developer writing `typescript.md` — **the file containing the rule that bans it**. The checkpoint's mechanism note (`NUL_reproducido`) explains the recurrence: a `U+0000` inside the tool-call JSON decodes to a raw NUL at write time. The agent *intends* the escaped form; the transport betrays it. A convention aimed at the agent's intention therefore cannot prevent this class — which is why AP-7 keeps "working" (both incidents were self-caught by its byte-count habit, silent→self-caught is real progress) while the incidents keep happening.
+Verdict: yes, this earns its own entry in the evidence convention. **EC-G (shipped, §6 AP-2):** any AC whose truth depends on a layout metric is stamped `EC-G` at test-planning time, is NOT claimable by a jsdom test, and carries a mandatory 6.8 measurement row — a number read from the real DOM against an expected value, never a visual impression. This converts 6.8 from "the phase that keeps catching what tests can't" (an observation) into the **designated owner** of a named invariant class (a contract).
 
-**Fifth occurrence, live, in this document:** the first draft of THIS retro
-contained 3 raw NULs — this auditor wrote the escape sequence in the very
-paragraphs describing the mechanism, and the tool-call JSON decoded it to the
-raw byte on write. Caught by the same AP-7 byte-count habit (0 after fix,
-positive control fired), spelled `U+0000` now. An auditor reproducing the
-defect while documenting it is the strongest evidence yet that no amount of
-awareness prevents this class — only a deterministic guard below the
-write path does.
+### 4.3 — Third orchestrator premise refuted in three cycles: relayed claims were unbound
 
-**What would make it preventive:** a deterministic PostToolUse hook on Write|Edit that byte-scans the written file for control bytes and rejects with a "re-write with the escape" message — the exact kuraka pattern of replacing manual discipline with hooks. Proposed as **FP-3** (framework: hooks live in the vault and wire through `settings.json`, which this auditor does not touch — configuration changes are not mine to make from a subagent).
+S9 ("raw: True" substring), INT ("0 conflictos"), S9B (parity "campo a campo") — plus this cycle's freeze claim (`readSkillRaw`) as the agent-side twin. The S9B premise is the purest form: the orchestrator did not even originate it — it **relayed** REQ note N2 as fact. R-CUERPO bound original claims; T9.1 bound AskUserQuestion options; nothing bound the relay. Shipped (§6 AP-4): **"Reenvío = afirmación"** — re-asserting another artifact's claim in a prompt, gate, or freeze makes it YOUR claim: open the body or forward it marked `[SIN VERIFICAR - origen: <artefacto>]`, and a receiving agent treats an unmarked forward as the forwarder's own assertion. This is stronger than the current rule precisely where all three incidents lived.
 
-### 4.3 — `git stash` destroyed the merge state; the objective of the cycle was the merge
+### 4.4 — What held from previous retros (evidence the loop closes when the fix is mechanical)
 
-`MERGE_HEAD` deleted mid-merge; undetected, `6f4ba83` would have had one parent and git would never record `feat/s1-registry-projects` as integrated — silently defeating the cycle's purpose while every test stayed green (no instrument in the pipeline looks at parent count). The orchestrator's verification pass caught it, restored `MERGE_HEAD`, and the commit has its two parents (reproduced this audit: `git rev-list --parents -n 1 6f4ba83` → 2 parents). The investigation also surfaced a load-bearing fact nobody knew: **kuraka-control is a git submodule of the vault** (`.git` is a file: `gitdir: ../.git/modules/kuraka-control` — verified). Shipped as a convention with 0-token orchestrator checks (§6 AP-3): MERGE_HEAD-exists before a merge commit, two-parents after, no stash/checkout/rebase while merging, and the submodule fact.
-
-### 4.4 — A "blocking" retro guardrail did not block
-
-S9 §7 declared the `chown` a **mandatory pre-cycle gate**. This cycle started anyway with all four trees still root-owned (verified §0), and paid twice: the smoke needed the PF-1 `cacheDir` workaround a **fifth** time, and PF-3 kept `npm run build` unexercised (smoke §6). Same lesson as §4.1 at the process level: a guardrail that is prose in a document nobody executes is not a gate. The mechanical home for it is FP-2's **3.9-early** (environment checks before Phase 1, hard-stop on failure) — this cycle is the second evidence entry on that debt's counter. Until harvested: §7 re-states it with its evidence command, and the next cycle's orchestrator must run it *as a command, not read it as advice*.
-
-### 4.5 — INT-2: the second consecutive cycle where 6.8 caught what no suite could
-
-Main screen: 0 of 32 projects. `projectRegistry.ts:53` filters flat `projects/*.md`; the vault migrated to `projects/<slug>/registry.md` — 32 directories, data present, reader one level short (smoke §5, line verified this audit). Every one of the 706 tests is fixture-bound, so the drift is structurally invisible to the suite; only contact with the *living* vault reveals it. Attribution is clean: pre-existing (reader unchanged since `be2d476`; the drift was created by the vault's own evolution — S9's Phase-7 backup wrote the new scheme). S9's SMOKE-1 was the same class (jsdom has no layout engine). Two cycles, two suite-invisible defects, both caught only by 6.8 — the empirical case for the smoke phase, and for **EC-V** (shipped, §6 AP-4): every screen's smoke row asserts ≥ 1 real record from the live vault or explains the emptiness. INT-2 itself: high-priority follow-up story (it is the product's main screen), with its own REQ — it changes the registry read contract (smoke §5's proposed fix).
-
-### 4.6 — Process deviation, recorded: 6.8 ran before 5 and 6
-
-At the user's request (wanting to see the app), the smoke ran right after Phase 4. The order was not respected and is recorded here rather than papered over. Outcome analysis: benign **in this instance, and provably so** — Phase 5 returned APPROVED_WITH_MINOR with no fix-run, and `git diff --name-only 6f4ba83..e207fe5` contains zero source files, so the tree the smoke validated IS the tree that shipped. The general rule stands: an early 6.8 is a **preview**; its verdict transfers to HEAD only via exactly this check (no post-smoke source changes) or a re-run. Had Phase 5 demanded fixes, the smoke would have been stale and needed re-execution.
-
-### 4.7 — Telemetry: no consolidated file this cycle
-
-No `REQ-20260824-INT-s1-s9-telemetry.json` was written (§8 completeness statement). Phases 1+2 and 3 have full entries in the checkpoint; Phases 4 and 5 have totals recorded only in the orchestrator session — this RETRO is now their durable record, a debt by the letter of GATE1. The HOOK-LOG rows (5 invocations, timestamps 17:20–19:04) prove no invocation went unrecorded. Cause: the checkpoint absorbed the telemetry role mid-cycle. Cheap fix for next cycle: keep per-run entries in the checkpoint if preferred, but emit the consolidated JSON at Phase 7 entry so the dashboard aggregator sees the cycle.
+- **CAL pair, 2nd cycle:** 4 greps calibrated at freeze time, **0 dead gates frozen** for the second consecutive cycle (checkpoint F4) — vs U-2 and I-7 in the two pre-CAL cycles.
+- **NUL:** 0 incidents this cycle (all §6 writes byte-counted at 0 with positive control) after 5 in the previous two — AP-7's detection habit plus awareness; FP-3's hook remains the preventive form and hit its must-apply counter.
+- **T7:** 6 gates unpiped, exit 0, 755 tests (commit body).
+- **Structural fixes over wired exceptions:** `pattern-detector` correctly falls to "Sin clasificar" — a vault gap, not an app defect; the fix is one row in the vault's table and the app reclassifies with zero code (smoke §6, FU-S9B-1). The system degraded exactly as D2's fragility decision designed: visible, 200-not-500, no silent failure.
 
 ---
 
 ## 5) Workflow Improvements (Concrete)
 
-### 5.1 — VERDICT on "pay in the freeze to save in the implementation": generalizable, under two conditions — not luck
+### 5.1 — VERDICT on the budget model: the bands mis-price empiricism; the ladder is fine; the real waste was upstream
 
-**The evidence:** Phase 3 spent 165,448 (2.07×, hard stop) producing *exact, pasteable final content* for the 6 conflicted files because no union tree existed to read — every check was a two-sided `git show` (checkpoint `budget_note`). Phase 4 then read **the freeze alone** (checkpoint `recorte_para_fase_4`) and ran **in band at 184,957** over a 64-file, +17,730-line surface with **zero unexpected conflicts** (6f4ba83) and K2/K5 **byte-faithful** to the freeze (e207fe5). The K2 BLOCKER — an auto-merge that compiles but breaks two test files — was caught at the *gated* phase, where the user reviews, instead of surfacing mid-implementation or in Phase 6.
+**Re-derived against the policy bands** (kuraka-policies §Token Budget, read this audit): 7 of 8 recorded runs over target — discarded 1.58×, 1+2 1.45×, 3 1.77×, 4b 1.45× (of the 200K ceiling), 5 1.29×, fix-runs 2.2×/2.0× of T10's target; only 4a in band. Zero runs crossed an "investigate" ceiling; zero hit T0's 2.0× hard stop except the fix-runs against T10's (advisory) target.
 
-**Why it is a pattern and not luck:** the token transfer is roughly zero-sum (P3 ran ~85–115K over its 50–80K target; P4 would otherwise have paid the same two-sided exploration itself — it is the same reading, done once, by someone), but the **risk transfer is strictly positive**: the two-sided judgment happened where a BLOCKER could still change the plan, and Phase 4 became deterministic execution. The T0 ladder worked as designed — hard stop, cause recorded, and the "re-cut" WAS the freeze.
+**What the overruns bought, per the cycle record:** Phase 3's 1.77× *executed* the classifier and found F3 (cell-scoped — "solo se salvaba por casualidad") and F4 (a 3-id grep that a wrong map would pass), neither reachable by reasoning (checkpoint). Phase 1+2's 1.45× bought D1's real `file:line`. The discarded run's 110K bought D5, which closed a two-cycle-old defect. The 6.8 loop (0 tokens) plus its fix-runs bought the only three defects that mattered. **Every band-flagged empirical act produced a named finding; the only unambiguous losses — the discarded analysis and fix-run 1 — were caused by the derivation gap and an API error, neither by spending.**
 
-**The two conditions** (absent either, do not inflate the freeze):
-1. The implementation target tree **does not exist yet** at freeze time (merge, scaffold, codegen) — so the two-sided read cost is unavoidable for *someone*, and paying it ungated is the worse position.
-2. Resolution requires **semantic judgment between sides** (K2's factory-vs-listen), not mechanical union.
+**Dictamen:** the model measures *spend against a phase-uniform prior*; it does not measure *what the spend prevented*. Three consecutive cycles have now annotated "CAUSA JUSTIFICADA: empirismo" on the same phases (INT P3 2.07× → §5.1 verdict; S9B P3 1.77×) — when the exception fires every cycle, the band is wrong, not the agent. Keep T0 exactly as is (the ladder acted correctly both cycles it fired). Change the prior: **FP-5 (proposed)** — phases whose freeze/analysis mandate includes *instrument execution* declare it ex-ante in the checkpoint (which instruments will be run against which tree) and take the empirical band (e.g., Phase 3: 50–80K reasoning / up-to-150K declared-empirical, the existing "investigate" ceiling); an overrun **without** the ex-ante declaration stays a plain WARN. That converts three cycles of ex-post justification prose into a declaration the orchestrator can check mechanically. And the largest lever is not a band at all: R-DERIVA protects against the class that actually burned 110K + a full cycle.
 
-**The limit:** exhaustive content production has its own defect surface — the same Phase 3 shipped U-2 (a dead gate) and the imprecise "24" count. Paying for content bought fidelity of *bodies* while fidelity of *instruments* slipped. The pattern is safe only paired with §4.1's CAL discipline. **Counter-control from S9:** with an existing tree and a narrow read set, Phase 4a ran in band with a structural (non-pasted) freeze — ordinary cycles keep structural freezes. Proposed as **FP-4** (framework, `kuraka-policies.md`): a named "freeze-content mode" for treeless targets, budgeted at up to 2× Phase 3, legitimate only when the checkpoint records the Phase-4 read-set reduction before proceeding.
+### 5.2 — Other concrete improvements
 
-2. **Adopt the CAL pair everywhere a verdict is rendered** (§4.1): freezes ship grep ACs with both runs pasted; the orchestrator's own outline claims carry it (T9.1); reviewer checks the table (review-checks §10).
-3. **Merge-cycle discipline** (§4.3): the three 0-token checks in `git-merge-discipline.md` become standing orchestrator steps whenever MERGE_HEAD exists.
-4. **Early smoke = preview** (§4.6): its verdict transfers to HEAD only with the zero-source-diff check or a re-run.
-5. **Run `detect-patterns` before the next cycle** — 11 retros exist after this one; RECURRING-ISSUES.md is Pass 1 over 5 retros, 6 retros stale. This was already recommended at S9's close and deferred; the CAL/NUL/EC families now span multiple cycles and are exactly what the pass is for.
+1. **Derivation coverage everywhere an artifact derives from a source** (§4.1) — including REQ → stories, already the everyday case.
+2. **EC-G stamping at Phase 2.5** (§4.2) — the test-engineer marks geometry ACs; the smoke inherits a pre-built measurement checklist instead of discovering it.
+3. **Predicted defects are gate questions** (§3 frontend-developer): a written prediction of an AC-relevant defect converts to a question at the phase gate.
+4. **Record `tool_uses` for fix-runs** so T10's re-paste detector can rule (this cycle: not computable).
+5. **Run `detect-patterns` BEFORE the next REQ** — see closing note; 3rd deferral, the families now demonstrably cross cycles (CAL, NUL, vacuous-green, and now derivation-without-verification).
 
 ---
 
 ## 6) Patches Proposed
 
-**Applied during this Phase 7** (AP-*; project files edited directly; the one framework rule mirrored to the vault in the same session per rule 16 — surgical edits only, no `rsync`/`cp`, no `--delete`; verified byte-identical after):
+**Applied during this Phase 7** (project files edited directly; the framework rule mirrored to the vault in the same session per rule 16 — python exact-string edits, no `rsync`/`cp`, no `--delete`; all written files byte-counted: 0 control bytes, positive control fired):
 
-- **AP-1** · Type: project-layer · Target: `.claude/project/conventions/instrument-calibration.md` (new) · Change: the CAL pair — hit-run + miss-run pasted next to every ad-hoc verdict; exit-code provenance; calibration at authoring + re-calibration on tree divergence; output-format verification. Evidence: `grep -c "CAL pair"` → 3.
-- **AP-2** · Type: project-layer · Target: `.claude/project/review-checks/code-reviewer.md` · Change: new §10 — reviewer verifies every frozen grep AC's CAL pair (re-running any whose gated tree diverged) and re-verifies cardinality/uniqueness **comments** in merged files against the union tree (`ayllu.ts:4` class). Evidence: `grep -c "^## 10"` → 1.
-- **AP-3** · Type: project-layer · Target: `.claude/project/conventions/git-merge-discipline.md` (new) · Change: MERGE_HEAD invariant (no stash/checkout/rebase mid-merge), pre-commit `MERGE_HEAD`-exists + post-commit two-parents checks, the submodule fact (`gitdir:` file), same-cycle stash hygiene. Evidence: `grep -c "MERGE_HEAD"` → 5.
-- **AP-4** · Type: project-layer · Target: `.claude/project/conventions/test-evidence-chain.md` · Change: new **EC-V** section — live-boundary non-vacuity: one smoke row per screen asserting ≥ 1 real record from the live vault or an explained emptiness (INT-2's class). Evidence: `grep -c "EC-V"` → 2.
-- **AP-5** · Type: **framework** (mirrored) · Target: `.claude/rules/19-evidence.md` **+ vault** `rules/19-evidence.md` · Change: R-CONTROL items **3** (exit-code provenance: instrument-broken ≠ red) and **4** (authored instruments calibrated at authoring, re-calibrated on tree divergence). Evidence: `grep -c "Exit-code provenance"` → 1 in both; `diff -q` → identical.
-- **AP-6** · Type: project-layer (LL + INDEX row in the same change block) · Target: `.claude/project/lessons-learned/LL-002-uncalibrated-instrument.md` + `INDEX.md` row · Evidence: `grep -c "LL-002" INDEX.md` → 1. All written files byte-checked: 0 NULs, positive control fired.
+- **AP-1** · Type: project-layer · Target: `.claude/project/conventions/derivation-coverage.md` (new) · Change: the coverage table (closed disposition enum), the 0-token count check with the source OPEN, GATE0-opens-the-source, the `estructura:` row for non-enumerable sources, no-table-no-derivation. Evidence: `grep -c "INCLUIDO"` → `3`.
+- **AP-2** · Type: project-layer · Target: `.claude/project/conventions/test-evidence-chain.md` · Change: new **EC-G** section (geometry invariants unobservable in jsdom → stamped at planning, mandatory 6.8 measurement row). Evidence: `grep -c "EC-G"` → `3`.
+- **AP-3** · Type: project-layer · Target: `.claude/project/review-checks/code-reviewer.md` · Change: new §11 — the reviewer greps the freeze for behavior claims lacking `file:start-end` or an explicit `[SIN VERIFICAR]` mark (the `readSkillRaw` class) and treats an unmarked one as a finding. Evidence: `grep -c "^## 11"` → `1`.
+- **AP-4** · Type: **framework** (mirrored) · Target: `.claude/rules/19-evidence.md` **+ vault** `rules/19-evidence.md` · Change: (a) R-CUERPO bullet **"Reenvio = afirmacion"** (relayed claims are your claims; `[SIN VERIFICAR - origen: ...]` mark; unmarked forward = forwarder's assertion); (b) new section **R-DERIVA** (coverage table, count check, gate-opens-the-source, no-table-no-derivation); (c) title updated. Evidence: `grep -c "R-DERIVA"` → `2` per copy; `grep -c "Reenvio = afirmacion"` → `1`; `diff -q` mounted↔vault → identical.
+- **AP-5** · Type: project-layer · Target: `.claude/project/lessons-learned/LL-003-derived-artifact-requirement-loss.md` + `LL-004-structural-precedence.md` + INDEX rows (same change block) · Change: LL-003 (the new class, HIGH) and LL-004 (**structural precedence as a positive, generalizable pattern**: when a design needs a precedence rule between two data sources, first try excluding the lower-precedence source from the signature — a rule needs enforcement forever, a signature enforces itself; plus the fix-the-source corollary). Evidence: `grep -c "LL-003" INDEX.md` → `1`; `grep -c "LL-004" INDEX.md` → `1`.
+- **AP-6** · Type: project-layer · Target: `.claude/project/agents/frontend-developer.append.md` (new — the file did not exist; created with the standing no-vault-sync guard) · Change: a predicted AC-relevant defect is raised at the phase gate as a question, not only recorded as a revisable note. Evidence: `test -f` + `grep -c "gate question"` → `1`.
 
-**Proposed only** (framework tier — land via `/kuraka-harvest`; counters in my patch-ledger memory):
+**Answer to D2's question (¿generalizable?):** yes — LL-004 records it with its two in-repo instances (D2's bodiless signature; D1's closed-enum-with-total-function) and its boundary: it applies when the wrong input can be excluded *at the type/signature level*; when both sources are legitimately needed, you are back to CAL-calibrated precedence rules.
 
-- **FD-16** · vault `rules/16` namespaced/non-destructive rewrite. *(Proposed in **3** retros: S12, S9, INT — two cycles past must-apply.)*
-- **FD-ARKI** · arki seeds ESLint v9 flat config. *(Proposed in **3** retros: S12, S9, INT.)*
-- **FP-1** · `hooks/gate_integrity.py` statement-boundary + quote-aware pipe scan. *(Proposed in **2** retros: S9, INT — at the must-apply gate.)*
-- **FP-2** · split 3.9 → 3.9-early (env + gate liveness before Phase 1, **hard-stop on environment debt** — this cycle's un-enforced chown gate is the new evidence) + 3.9-delta. *(Proposed in **2** retros: S9, INT — at the must-apply gate.)*
-- **FP-3** · **new** · vault `hooks/` control-byte guard: PostToolUse on Write|Edit byte-scans the written file for control bytes (starting with 0x00) and rejects with a "re-write with the escape" message. Rationale: 5 occurrences in 2 cycles — the 5th written by this audit itself into this RETRO's first draft (§4.2) — and §4.2's mechanism (JSON `U+0000` transport decode) makes prose structurally non-preventive — this is precisely the manual-discipline→hook class. *(Proposed in 1 retro. Not applied here: hooks wire through `settings.json`, configuration this auditor does not modify.)*
-- **FP-4** · **new** · `kuraka-policies.md`: named "freeze-content mode" for treeless targets per §5.1's verdict — Phase 3 budget up to 2×, legitimate only with the Phase-4 read-set reduction recorded in the checkpoint before proceeding. *(Proposed in 1 retro.)*
+**Proposed only** (framework tier — land via `/kuraka-harvest`; counters incremented in my patch-ledger memory):
+
+- **FD-16** *(4 retros — three cycles past must-apply)* · **FD-ARKI** *(4 retros)* · **FP-1** *(3 retros)* · **FP-2** *(3 retros; chown failed to block a 3rd cycle)* · **FP-3** *(2 retros — at the gate; 0 incidents this cycle but prevention still absent)* · **FP-4** *(2 retros — at the gate)*.
+- **FP-5** · **new** · `kuraka-policies.md` §Token Budget: dual bands for empirical phases — declared-empirical checkpoints (instruments + target tree named ex-ante) take the wider band; undeclared overruns stay WARN. Evidence base: §5.1 (3 consecutive cycles of justified-empiricism annotations on the same phases). *(Proposed in 1 retro.)*
+- **FU-S9B-1** · vault `skills/kuraka.md`: add `pattern-detector` to the on-demand table — the app reclassifies it with zero code (smoke §6). Vault-content change; not applied from a consumer project.
 
 ---
 
 ## 7) Next-Requirement Guardrails
 
-- **Mandatory pre-cycle check (now with its command — run it, don't read it):** `stat -f '%Su' node_modules backend/node_modules frontend/node_modules packages/contracts/dist` must print `xmn` ×4. Today it prints `root` ×4 (§0). Requires the user's `sudo chown -R xmn:staff …` — then `npm run build` exit 0 once. Until then PF-1 keeps taxing every smoke (5 manifestations) and PF-3 keeps `make build` unverifiable.
-- **Mandatory merge-cycle checks:** the three `git-merge-discipline.md` commands (MERGE_HEAD-exists pre-commit, two-parents post-commit, no stash mid-merge). Drop `stash@{0}` (`int-merge-typescript-md-wip`) after `git stash show -p stash@{0}` confirms full representation — still present as of this audit.
-- **Mandatory freeze checks:** every grep AC ships its CAL pair (AP-1/AP-2); any frozen instrument whose gated tree diverges is re-calibrated, not trusted.
-- **Mandatory smoke checks:** EC-V row per screen (AP-4).
-- **Open follow-ups:** **INT-2** (registry schema drift — HIGH, the main screen; own REQ: read contract change to `projects/*/registry.md`); **FU-8a** (`/ayllu` layout under the shell — sidebar narrows the canvas, compounding SMOKE-1 — plus unifying `activePath`); **3 MINOR from Phase 5** (incl. the `ayllu.ts:4` false comment and the U-2 dead gate, e207fe5); **SMOKE-1** (initial graph framing, carried from S9); **SEC-3** (size bound on doc reads — hard prerequisite before endpoints read registered-project files; still absent, §0); **PF-1/PF-3** (the chown, above); FU-1..FU-4 carried from RETRO-S9 §7.
-- **Run `detect-patterns`** before opening the next REQ (see closing note).
+- **Mandatory derivation check:** any artifact derived from a source ships its coverage table; orchestrator runs the count check with the source open (AP-1/AP-4). This includes the NEXT cycle's REQ if it derives from ROADMAP.
+- **Mandatory pre-cycle command (3rd restatement — run it, don't read it):** `stat -f '%Su' node_modules backend/node_modules frontend/node_modules packages/contracts/dist` must print `xmn` ×4 (today: `root` ×4). User `sudo` action.
+- **Mandatory test-plan check:** geometry ACs stamped EC-G with their 6.8 measurement row (AP-2).
+- **Mandatory freeze check:** behavior claims carry `file:start-end` or `[SIN VERIFICAR]` (AP-4's reenvío rule; reviewer greps for unmarked claims).
+- **Open follow-ups:** **FU-S9B-1** (pattern-detector → vault on-demand table; then re-run the smoke's classification row expecting 8 on-demand / 0 unclassified); **useCanvasView refactor debt** — `useCanvasView()` spans `useCanvasView.ts:59-168` (~110 physical lines re-measured this audit; the triage record logged 102) vs `max_function_loc: 50` (`kuraka.config.yaml:80`), deferred by triage decision — schedule the split, don't re-defer silently; **FU-8a** (/ayllu under the shell — sidebar narrows the canvas; re-test framing with the shell mounted); **SEC-3** (size bound on doc reads — still absent, hard prerequisite before endpoints read registered-project files); **PF-1/PF-3** (the chown, above); **stash@{0}** drop after `git stash show -p` review. **Closed this cycle:** INT-2 (verified §0), SMOKE-1 (verified §0).
+- **Run `detect-patterns` before opening the next REQ** — see closing note.
 
 ---
 
 ## 8) Token & Latency Telemetry
 
-**Telemetry completeness check:** **NOT complete — three debts, each justified:**
-1. No consolidated `{REQ}-telemetry.json` — per-run entries for Phases 1+2 and 3 live in the checkpoint (full: tokens, tool uses, duration, budget notes, orchestrator-verified value); justification: the checkpoint absorbed the telemetry role for this reduced pipeline; the dashboard aggregator will flag the missing file until the next cycle emits one (§4.7).
-2. Phases 4 and 5 carry `total_tokens` (orchestrator session record, now durable here) but no `tool_uses`/`duration_ms`; justification: recorded from the session at Phase 7 rather than per-invocation; HOOK-LOG bounds their wall-clock (P4 started 18:11:14, P5 18:58:19, P7 19:04:28).
-3. Phases 6 and 6.8 are orchestrator-deterministic at 0 tokens with no duration — the standing S12 limitation, justified as in S9 §8.
-No invocation went unrecorded: HOOK-LOG.jsonl holds exactly 5 rows for this session (po-analyst 17:20, architect 17:29, backend-developer 18:11, code-reviewer 18:58, final-auditor 19:04).
+**Telemetry completeness check:** **NOT complete — four debts, each justified:**
+1. **No consolidated `REQ-20260825-S9B-telemetry.json`** (verified: absent from `agent-telemetry/`) — second consecutive cycle; per-run entries for 1+2(×2) and 3 live in the checkpoint (full: tokens, tool_uses, budget notes); 4a/4b/5/fix-runs have totals from the orchestrator session, durable here. The INT backlog item ("emit the JSON at Phase 7 entry") was not executed — carried again, now a §7 guardrail.
+2. **Fix-run 1: zero tokens recorded** — the invocation died to an API error (HOOK-LOG row frontend-developer 08-25 12:00:59 marks the launch); unrecoverable, justified.
+3. **4a/4b/5/fix-runs lack `tool_uses`/`duration_ms`** — consequence: T10's re-paste detector is not computable for the two over-target fix-runs (§2).
+4. **6.8 at 0 tokens with no duration** — standing S12 limitation.
+No invocation went unrecorded as an *event*: HOOK-LOG holds exactly 9 agent rows for this cycle + this auditor (23:30:52).
 
-Ranked by `total_tokens` descending:
+Ranked by `total_tokens` descending (targets: checkpoint bands for 1+2/3; kuraka-policies §Token Budget for the rest; T10 for fix-runs):
 
 | Phase | Agent | Tokens | Tool uses | Duration | Produced | Notes |
 |-------|-------|-------:|----------:|---------:|----------|-------|
-| 4 | backend-developer | 184,957 | n/d | n/d (≤47 min wall) | merge `6f4ba83`: 6 conflicts + INT-1 + 706 tests | **In band** reading the freeze alone — §5.1's proof side |
-| 3 | architect-reviewer | 165,448 | 33 | 11.9 min | SCHEMA-FROZEN + K2 BLOCKER + I-7 catch | **2.07× → T0 HARD STOP** (operated correctly); 5,013 tok/use = genuine two-sided exploration, T10 negative; re-cut = the freeze itself |
-| 5 | code-reviewer | 127,507 | n/d | n/d (≤6 min wall) | APPROVED_WITH_MINOR; U-2 + `ayllu.ts:4` catches | 1.06× — T8/T9 digest cut 17,730 lines to 10 hand-edited files |
-| 1+2 | po-analyst | 85,396 | 7 | 4.1 min | REQ (339 lines) + embedded stories, GATE0 PASS | In band (60–100K); A7 catch; digest working (12.2K tok/use, low use count) |
-| 6 | orchestrator | 0 | — | n/a | coverage integrity: 33 test files, `comm -23` ×2, zero lost | Deterministic |
-| 6.8 | orchestrator | 0 | — | n/a | Smoke PASS + INT-2 | Deterministic; **ran early** (§4.6), verdict transferred to HEAD via zero-source-diff proof |
+| 4b | frontend-developer | 289,293 | n/d | n/d | Story B (13 ACs): regions, derived grid, toggles, a11y | **1.45× of 200K ceiling**; predicted defect 1 in writing |
+| 5 | code-reviewer | 154,756 | n/d | n/d | Review over 4a+4b union | 1.29× of 70–120K |
+| 4a | backend-developer | 153,902 | n/d | n/d | Story A: ayllu-classify.ts, cell-scoped, total function | **In band** (100–200K) |
+| 3 | architect-reviewer | 123,824 | 15 | n/d | Freeze; F1–F4; 2 IMPORTANT resolved in-freeze | 1.77× — **cause recorded per T0; bought F3/F4** (§5.1) |
+| 1+2 | po-analyst | 116,292 | 17 | n/d | REQ S9B, D1–D5, GATE0 PROCEED-WITH-NOTES | 1.45× of 50–80K, below action band, cause recorded |
+| 1+2 (desc.) | po-analyst | 110,664 | 12 | n/d | Discarded analysis; D5 + D2 lanes survived | 1.58× — **discarded by scope change** (§4.1's cost) |
+| fix-2 | frontend-developer | 108,762 | n/d | n/d | Defect fixes (grid) | 2.2× of T10's 30–50K; detector not computable |
+| fix-3 | frontend-developer | 98,947 | n/d | n/d | Defect fix (re-snap) | 2.0× of T10 |
+| fix-1 | frontend-developer | — | — | — | Lost to API error | Unrecorded (debt 2) |
+| 6.8 | orchestrator | 0 | — | — | 3 defects + 2 false premises confirmed + PASS | Deterministic measurement — the cycle's highest-yield phase |
 
-**Totals:** **563,308** tokens across **4** billed runs (+2 orchestrator phases at 0) — for a 64-file, +17,730-line integration. Reference: S9's single feature cycle cost 1,857,626 across 15 runs; the reduced pipeline + freeze-content mode did real work here.
+**Totals:** **1,156,440** recorded tokens across **8** recorded runs (9 invocations) — for 30 files, +3,001/−187, 46 net new tests. Reference: INT's reduced pipeline did a 64-file integration in 563K; S9's full feature cycle cost 1.86M across 15 runs.
 
 **Observations:**
-
-- One exceedance (Phase 3), one hard stop, cause recorded **before** the next invocation, and the re-cut materially delivered (Phase 4 in band). This is T0 operating as an action for the second consecutive cycle.
-- Tokens-per-tool-use again discriminated correctly: 5,013 (P3, exploration) vs 12,199 (P1+2, digest-fed synthesis — high but with 7 uses, the *intended* shape) — no re-paste signature anywhere.
-- The two 0-token orchestrator phases again produced outsized value: the coverage integrity proof and the INT-2 discovery.
+- 7 of 8 recorded runs over target, **zero past an investigate ceiling**, and every empirical overrun produced a named finding (§5.1's dictamen). The genuinely lost tokens (110,664 + fix-run 1) trace to the derivation gap and an API error — not to any budget decision.
+- The 0-token 6.8 again out-yielded every billed phase: 3 defects and the confirmation of 2 false premises.
 
 **Optimization backlog (carry into next cycle):**
-- [ ] Emit the consolidated telemetry JSON at Phase 7 entry (§4.7).
-- [ ] The chown gate — retires PF-1 (5 manifestations) and PF-3.
-- [ ] INT-2 story (also kills the "empty main screen" tax on every future smoke).
-- [ ] FP-1 hook precision (must-apply counter reached).
+- [ ] Emit the consolidated telemetry JSON at Phase 7 entry (2nd carry — now also record `tool_uses` for fix-runs).
+- [ ] The chown gate (3rd carry).
+- [ ] FU-S9B-1 (retires the "Sin clasificar" region's only occupant).
+- [ ] FP-5 empirical bands (kills the recurring justification prose).
 
 ---
 
 ## What Went Well
 
-- **The verification culture caught what the pipeline could not see:** the lost MERGE_HEAD (no gate looks at parent count), the false "0 conflictos" premise (corrected in public before Phase 1), the K2 compile-but-broken auto-merge, the U-2 dead gate (by running it), and INT-2 (by touching the living vault). Commit bodies explicitly separate orchestrator-reproduced facts from agent reports — rule 19 as practiced, not cited.
-- **The freeze-content bet paid** (§5.1): zero unexpected conflicts, byte-faithful K2/K5, in-band Phase 4 over a 17,730-line surface.
-- **Both NUL incidents self-caught in-phase** — S9's AP-7 converted the failure mode from silent to self-detected; FP-3 proposes converting it from detected to impossible.
-- **Healthy gate use:** INT-1 escalated to the user at the Phase 3 gate with both positions argued (checkpoint `escalated_to_user`) instead of silently expanded or silently dropped — and the R9 test-file contradiction was authorized explicitly in the commit body.
-- **706 tests, no test file lost from either branch** — proven by `comm -23` in both directions, not asserted.
+- **The CAL pair works:** second cycle, second freeze with zero dead gates — the first retro-shipped mechanism with a measurable before/after (2 dead gates in 2 pre-CAL cycles → 0 in 2 post-CAL cycles).
+- **Empiricism over reasoning, systematically:** Phase 3 executed the classifier (F3, F4); the smoke measured the DOM (defects 2–3); R-CUERPO reads caught both false premises. Every finding of consequence this cycle came from running or measuring something, none from reasoning about it.
+- **Structural precedence (D2)** — a bug made impossible by construction rather than corrected; generalized as LL-004.
+- **Honest behaviors under pressure:** the implementer predicted its own defect and wrote it down; an agent stopped at the scope edge (INT-2 adjacency) instead of expanding silently; the smoke reported `pattern-detector`'s unclassified state as CORRECT and routed the fix upstream to the vault (fix the source, not the wiring).
+- **Salvage discipline:** the discarded analysis was mined, not deleted — D5 closed SMOKE-1, a defect two cycles old.
 
 ---
 
 ## Confidence: HIGH
 
-Every claim cites the checkpoint (including its `budget_note`/`oraculo_corregido`/`NUL_reproducido` fields), DIGEST-INT §B, the smoke doc, a commit body's orchestrator-verified list, or a command run during this audit (§0's evidence column; the two-parent, submodule, stash, owner, INT-2-line, and diff-scope checks were all reproduced here). No agent self-report is restated as fact. Soft spots, marked: (a) Phase 4/5 `tool_uses`/durations are unrecorded (telemetry debt 2); (b) §5.1's zero-sum token claim is an estimate over one cycle plus S9's control group — the risk-transfer half of the verdict is the evidenced half; (c) the third Phase-5 MINOR is counted from the user's cycle record but not itemized in any artifact this audit read.
+Every claim cites the checkpoint (`causa_raiz_registrada`, `hallazgos_fase3`, `budget_note` fields), SMOKE-REQ-20260825-S9B.md, the `b1ad81b` body (whose verification list is explicitly orchestrator reproductions), or a command run during this audit (§0's evidence column; the parity-test declaration, `readRawFile` body, `useCanvasView` span, LOC caps, INT-2 closure, policy bands, and all §6 evidence greps were reproduced here). Soft spots, marked: (a) which agent caught the `readSkillRaw` false premise is not attributed in any artifact this audit read (§2 last row); (b) 4a/4b/5/fix-run `tool_uses`/durations unrecorded (telemetry debts 2–3), so the T10 detector and per-run efficiency claims for those runs are not computable; (c) the "102 LOC" triage figure vs this audit's 110-line re-measurement — both cited, the discrepancy noted rather than resolved; (d) none — AP-3/AP-6 were applied and evidence-checked before this document closed.
 
 ---
 
-> Per the Patch-A hard guard: this RETRO was written **in-repo only**; the only
-> vault writes this audit performed are AP-5's rule-19 mirror **edits**
-> (same-session rule-16 mirroring — python exact-string replacement, no
-> `rsync`/`cp`, no `--delete`, verified byte-identical after). The cycle-state
-> backup (`kuraka-backup.py`) is the **orchestrator's** closing step, not this
-> agent's.
+> This RETRO was written **in-repo only**; the only vault writes this audit
+> performed are AP-4's rule-19 mirror **edits** (same-session rule-16
+> mirroring — python exact-string replacement, verified `diff -q` identical
+> and 0 control bytes). The cycle-state backup (`kuraka-backup.py`) is the
+> **orchestrator's** closing step, not this agent's, per the task brief.
