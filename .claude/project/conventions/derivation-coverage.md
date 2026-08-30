@@ -23,8 +23,12 @@ existed**. This convention creates it. Framework twin: rules/19 R-DERIVA.
    | 2 | ... | EXCLUIDO | decision del usuario, citada |
    | 3 | ... | DIFERIDO | `FU-xxx` |
 
-   Dispositions are a closed enum: `INCLUIDO | EXCLUIDO | DIFERIDO`. An
-   `EXCLUIDO` row without a cited user decision is invalid.
+   Dispositions are a closed enum: `INCLUIDO | EXCLUIDO | DIFERIDO | MECANISMO`.
+   An `EXCLUIDO` row without a cited user decision is invalid. `MECANISMO`
+   (added S9C, H5): the mechanism is implemented and fixture-tested but has
+   ZERO live instances in today's data — the row names the future instance
+   source (FU-id or data source) AND instructs downstream instruments (smoke
+   included) NOT to expect live instances.
 
 2. **Count check (orchestrator, 0 tokens):** number of rows == number of
    enumerable items in the cited source section. Run it, paste it, before the
@@ -40,3 +44,12 @@ existed**. This convention creates it. Framework twin: rules/19 R-DERIVA.
 
 4. **No table, no derivation.** A derived artifact without its coverage table
    does not enter Phase 1.
+
+5. **Coverage AUDIT — a row can lie (S9C, H5).** The count check proves no
+   row is MISSING; it cannot detect a false disposition. Each `INCLUIDO`
+   whose truth depends on the source DATA having live instances is a behavior
+   claim — R-CUERPO applies PER ROW: cite one live instance (`file:line` or
+   command output) or reclassify as `MECANISMO`. Evidence: S9C's table froze
+   two `INCLUIDO` rows for edge labels while zero edges carry labels
+   (`AylluEdge = {from,to}`, no text) — the count check passed both; only the
+   audit caught them, preventing a false smoke defect (SMOKE-S9C section 5).
