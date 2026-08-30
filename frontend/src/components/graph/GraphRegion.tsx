@@ -34,13 +34,11 @@ export function GraphRegionBackdrop({ block }: GraphRegionBackdropProps) {
     <div
       aria-hidden="true"
       data-testid="graph-region-backdrop"
-      className="absolute rounded-lg pointer-events-none"
+      className="region absolute"
       style={{
         transform: `translate(${rect.x - BOX_PADDING}px, ${rect.y - BOX_PADDING}px)`,
         width: rect.width + BOX_PADDING * 2,
         height: rect.height + BOX_PADDING * 2,
-        background: "var(--surface-2)",
-        border: "1px solid var(--border)",
       }}
     />
   );
@@ -54,10 +52,7 @@ interface GraphRegionGroupProps {
 export function GraphRegionGroup({ block, children }: GraphRegionGroupProps) {
   return (
     <div role="group" aria-label={block.title} data-testid="graph-region" data-region-id={block.id}>
-      <p
-        className="absolute text-xs font-semibold uppercase tracking-wide"
-        style={{ transform: `translate(${block.rect.x}px, ${block.rect.y}px)`, color: "var(--text-2)" }}
-      >
+      <p className="rl absolute" style={{ transform: `translate(${block.rect.x}px, ${block.rect.y}px)` }}>
         {block.title}
       </p>
       {children}

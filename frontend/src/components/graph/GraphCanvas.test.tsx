@@ -54,56 +54,33 @@ function mockFetchJson(handler: (url: string) => unknown) {
   );
 }
 
+/** Reduces repetition across the render calls below — every GraphCanvas
+ *  test that doesn't care about selection passes these no-op handlers. */
+function noopHandlers() {
+  return { onSelectNode: () => {}, onDragMove: () => {}, onDeselect: () => {} };
+}
+
 describe("GraphCanvas", () => {
   it("S3.10 renders one node per agent + skill + command in the fixture", () => {
     const positions = computeLayout(AYLLU_MAP_FIXTURE);
-    render(
-      <GraphCanvas
-        map={AYLLU_MAP_FIXTURE}
-        positions={positions}
-        selectedKey={null}
-        onSelectNode={() => {}}
-        onDragMove={() => {}}
-        showSkills
-        showCommands
-      />,
-    );
+    render(<GraphCanvas map={AYLLU_MAP_FIXTURE} positions={positions} selectedKey={null} {...noopHandlers()} showSkills showCommands />);
     const nodes = screen.getAllByTestId("graph-node");
     expect(nodes.length).toBe(
       AYLLU_MAP_FIXTURE.agents.length + AYLLU_MAP_FIXTURE.skills.length + AYLLU_MAP_FIXTURE.commands.length,
     );
   });
 
-  it("S3.11 renders one edge per relay edge + skill link in the fixture", () => {
+  it("S3.11 renders one edge per relay edge + skill link + command member link in the fixture", () => {
     const positions = computeLayout(AYLLU_MAP_FIXTURE);
-    render(
-      <GraphCanvas
-        map={AYLLU_MAP_FIXTURE}
-        positions={positions}
-        selectedKey={null}
-        onSelectNode={() => {}}
-        onDragMove={() => {}}
-        showSkills
-        showCommands
-      />,
-    );
+    render(<GraphCanvas map={AYLLU_MAP_FIXTURE} positions={positions} selectedKey={null} {...noopHandlers()} showSkills showCommands />);
     const edges = screen.getAllByTestId("graph-edge");
-    expect(edges.length).toBe(AYLLU_MAP_FIXTURE.edges.length + AYLLU_MAP_FIXTURE.skillLinks.length);
+    const commandEdgeCount = AYLLU_MAP_FIXTURE.commands.reduce((sum, c) => sum + c.agents.length + c.skills.length, 0);
+    expect(edges.length).toBe(AYLLU_MAP_FIXTURE.edges.length + AYLLU_MAP_FIXTURE.skillLinks.length + commandEdgeCount);
   });
 
   it("S3.12 wheel changes the canvas transform scale, clamped to [0.5, 2.0]", () => {
     const positions = computeLayout(AYLLU_MAP_FIXTURE);
-    render(
-      <GraphCanvas
-        map={AYLLU_MAP_FIXTURE}
-        positions={positions}
-        selectedKey={null}
-        onSelectNode={() => {}}
-        onDragMove={() => {}}
-        showSkills
-        showCommands
-      />,
-    );
+    render(<GraphCanvas map={AYLLU_MAP_FIXTURE} positions={positions} selectedKey={null} {...noopHandlers()} showSkills showCommands />);
     const canvas = screen.getByRole("group", { name: /Mapa de agentes/ });
     const viewport = screen.getByTestId("graph-viewport");
 
@@ -120,17 +97,7 @@ describe("GraphCanvas", () => {
 
   it("FIX1 an arrow keydown on a NODE leaves the canvas transform unchanged (node stops propagation)", () => {
     const positions = computeLayout(AYLLU_MAP_FIXTURE);
-    render(
-      <GraphCanvas
-        map={AYLLU_MAP_FIXTURE}
-        positions={positions}
-        selectedKey={null}
-        onSelectNode={() => {}}
-        onDragMove={() => {}}
-        showSkills
-        showCommands
-      />,
-    );
+    render(<GraphCanvas map={AYLLU_MAP_FIXTURE} positions={positions} selectedKey={null} {...noopHandlers()} showSkills showCommands />);
     const viewport = screen.getByTestId("graph-viewport");
     const transformBefore = viewport.style.transform;
     const node = screen.getAllByTestId("graph-node")[0]!;
@@ -142,17 +109,7 @@ describe("GraphCanvas", () => {
 
   it("FIX1 an arrow keydown on the CANVAS itself still pans the viewport", () => {
     const positions = computeLayout(AYLLU_MAP_FIXTURE);
-    render(
-      <GraphCanvas
-        map={AYLLU_MAP_FIXTURE}
-        positions={positions}
-        selectedKey={null}
-        onSelectNode={() => {}}
-        onDragMove={() => {}}
-        showSkills
-        showCommands
-      />,
-    );
+    render(<GraphCanvas map={AYLLU_MAP_FIXTURE} positions={positions} selectedKey={null} {...noopHandlers()} showSkills showCommands />);
     const canvas = screen.getByRole("group", { name: /Mapa de agentes/ });
     const viewport = screen.getByTestId("graph-viewport");
     const transformBefore = viewport.style.transform;
@@ -164,15 +121,7 @@ describe("GraphCanvas", () => {
 
   it("S3.13 an empty-vault fixture renders an explicit empty state, not zero silently-blank nodes", () => {
     render(
-      <GraphCanvas
-        map={AYLLU_MAP_EMPTY_FIXTURE}
-        positions={{}}
-        selectedKey={null}
-        onSelectNode={() => {}}
-        onDragMove={() => {}}
-        showSkills={false}
-        showCommands
-      />,
+      <GraphCanvas map={AYLLU_MAP_EMPTY_FIXTURE} positions={{}} selectedKey={null} {...noopHandlers()} showSkills={false} showCommands />,
     );
     expect(screen.getByTestId("ayllu-empty-state")).toBeTruthy();
     expect(screen.queryAllByTestId("graph-node").length).toBe(0);
@@ -180,17 +129,7 @@ describe("GraphCanvas", () => {
 
   it("B10 titles each region as real, visible text — not just a decorative box", () => {
     const positions = computeLayout(AYLLU_MAP_FIXTURE);
-    render(
-      <GraphCanvas
-        map={AYLLU_MAP_FIXTURE}
-        positions={positions}
-        selectedKey={null}
-        onSelectNode={() => {}}
-        onDragMove={() => {}}
-        showSkills
-        showCommands
-      />,
-    );
+    render(<GraphCanvas map={AYLLU_MAP_FIXTURE} positions={positions} selectedKey={null} {...noopHandlers()} showSkills showCommands />);
     expect(screen.getByText("Ciclo /kuraka · fases 1–7")).toBeTruthy();
     expect(screen.getByText("Entrada · una vez por proyecto")).toBeTruthy();
     expect(screen.getByText("On-demand · fuera del ciclo")).toBeTruthy();
@@ -200,57 +139,100 @@ describe("GraphCanvas", () => {
 
   it("B7 each region renders as an accessible group with a matching aria-label", () => {
     const positions = computeLayout(AYLLU_MAP_FIXTURE);
-    render(
-      <GraphCanvas
-        map={AYLLU_MAP_FIXTURE}
-        positions={positions}
-        selectedKey={null}
-        onSelectNode={() => {}}
-        onDragMove={() => {}}
-        showSkills
-        showCommands
-      />,
-    );
+    render(<GraphCanvas map={AYLLU_MAP_FIXTURE} positions={positions} selectedKey={null} {...noopHandlers()} showSkills showCommands />);
     expect(screen.getByRole("group", { name: "Ciclo /kuraka · fases 1–7" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Sin clasificar · no declarados en kuraka.md" })).toBeTruthy();
   });
 
-  it("B4 showSkills=false hides skill nodes and their skill-link edges; showCommands=false hides command nodes", () => {
+  it("B4 showSkills=false hides skill nodes and their skill-link edges; showCommands=false hides command nodes+edges", () => {
     const positions = computeLayout(AYLLU_MAP_FIXTURE);
     render(
-      <GraphCanvas
-        map={AYLLU_MAP_FIXTURE}
-        positions={positions}
-        selectedKey={null}
-        onSelectNode={() => {}}
-        onDragMove={() => {}}
-        showSkills={false}
-        showCommands={false}
-      />,
+      <GraphCanvas map={AYLLU_MAP_FIXTURE} positions={positions} selectedKey={null} {...noopHandlers()} showSkills={false} showCommands={false} />,
     );
     expect(screen.queryByLabelText(`skill: ${AYLLU_MAP_FIXTURE.skills[0]!.id}`)).toBeNull();
     expect(screen.queryByLabelText(`comando: ${AYLLU_MAP_FIXTURE.commands[0]!.id}`)).toBeNull();
-    // Only the relay edges remain — the fixture's one skillLink is hidden with its skill node.
+    // Only the relay edges remain — the fixture's skillLink/command edges are hidden with their nodes.
     expect(screen.getAllByTestId("graph-edge").length).toBe(AYLLU_MAP_FIXTURE.edges.length);
   });
 
-  it("B4 showSkills=true / showCommands=true renders every node's edge, including skill links", () => {
+  it("B4 showSkills=true / showCommands=true renders every node's edge, including skill + command links", () => {
+    const positions = computeLayout(AYLLU_MAP_FIXTURE);
+    render(<GraphCanvas map={AYLLU_MAP_FIXTURE} positions={positions} selectedKey={null} {...noopHandlers()} showSkills showCommands />);
+    expect(screen.getByLabelText(`skill: ${AYLLU_MAP_FIXTURE.skills[0]!.id}`)).toBeTruthy();
+    const commandEdgeCount = AYLLU_MAP_FIXTURE.commands.reduce((sum, c) => sum + c.agents.length + c.skills.length, 0);
+    expect(screen.getAllByTestId("graph-edge").length).toBe(
+      AYLLU_MAP_FIXTURE.edges.length + AYLLU_MAP_FIXTURE.skillLinks.length + commandEdgeCount,
+    );
+  });
+});
+
+describe("GraphCanvas selection + dimming (SCHEMA-FROZEN-REQ-20260829-S9C §5, I3/I9)", () => {
+  it("selecting a node dims unrelated nodes; the selected node itself is never dimmed", () => {
     const positions = computeLayout(AYLLU_MAP_FIXTURE);
     render(
       <GraphCanvas
         map={AYLLU_MAP_FIXTURE}
         positions={positions}
-        selectedKey={null}
-        onSelectNode={() => {}}
-        onDragMove={() => {}}
+        selectedKey="agent:story-refiner"
+        {...noopHandlers()}
         showSkills
         showCommands
       />,
     );
-    expect(screen.getByLabelText(`skill: ${AYLLU_MAP_FIXTURE.skills[0]!.id}`)).toBeTruthy();
-    expect(screen.getAllByTestId("graph-edge").length).toBe(
-      AYLLU_MAP_FIXTURE.edges.length + AYLLU_MAP_FIXTURE.skillLinks.length,
+    const selected = screen.getByLabelText(/^agente story-refiner/);
+    expect(selected.className).not.toContain("dimmed");
+    // amauta (entry region) has no relation to story-refiner in the fixture.
+    const unrelated = screen.getByLabelText(/^agente amauta/);
+    expect(unrelated.className).toContain("dimmed");
+  });
+
+  it("no selection: no node carries 'dimmed'", () => {
+    const positions = computeLayout(AYLLU_MAP_FIXTURE);
+    render(<GraphCanvas map={AYLLU_MAP_FIXTURE} positions={positions} selectedKey={null} {...noopHandlers()} showSkills showCommands />);
+    for (const node of screen.getAllByTestId("graph-node")) {
+      expect(node.className).not.toContain("dimmed");
+    }
+  });
+
+  it("Escape on the canvas invokes onDeselect", () => {
+    const onDeselect = vi.fn();
+    const positions = computeLayout(AYLLU_MAP_FIXTURE);
+    render(
+      <GraphCanvas
+        map={AYLLU_MAP_FIXTURE}
+        positions={positions}
+        selectedKey="agent:story-refiner"
+        onSelectNode={() => {}}
+        onDragMove={() => {}}
+        onDeselect={onDeselect}
+        showSkills
+        showCommands
+      />,
     );
+    fireEvent.keyDown(screen.getByRole("group", { name: /Mapa de agentes/ }), { key: "Escape" });
+    expect(onDeselect).toHaveBeenCalled();
+  });
+
+  it("a click directly on the canvas background invokes onDeselect; a click on a node does not", () => {
+    const onDeselect = vi.fn();
+    const positions = computeLayout(AYLLU_MAP_FIXTURE);
+    render(
+      <GraphCanvas
+        map={AYLLU_MAP_FIXTURE}
+        positions={positions}
+        selectedKey="agent:story-refiner"
+        onSelectNode={() => {}}
+        onDragMove={() => {}}
+        onDeselect={onDeselect}
+        showSkills
+        showCommands
+      />,
+    );
+    fireEvent.click(screen.getAllByTestId("graph-node")[0]!);
+    expect(onDeselect).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("group", { name: /Mapa de agentes/ }));
+    expect(onDeselect).toHaveBeenCalled();
   });
 });
 
@@ -338,7 +320,7 @@ describe("Ayllu composition (co-located — no dedicated Ayllu.test.tsx in the a
     renderWithQueryClient(<Ayllu />);
 
     const firstAgent = AYLLU_MAP_FIXTURE.agents[0]!;
-    const node = await screen.findByLabelText(`agente: ${firstAgent.id}`);
+    const node = await screen.findByLabelText(new RegExp(`^agente \\b${firstAgent.id}\\b`));
     fireEvent.click(node);
 
     expect(await screen.findByText(firstAgent.desc)).toBeTruthy();
@@ -355,7 +337,7 @@ describe("Ayllu composition (co-located — no dedicated Ayllu.test.tsx in the a
     renderWithQueryClient(<Ayllu />);
 
     const firstAgent = AYLLU_MAP_FIXTURE.agents[0]!;
-    const node = await screen.findByLabelText(`agente: ${firstAgent.id}`);
+    const node = await screen.findByLabelText(new RegExp(`^agente \\b${firstAgent.id}\\b`));
     fireEvent.click(node);
     await screen.findByText(firstAgent.desc);
 
@@ -378,7 +360,7 @@ describe("Ayllu composition (co-located — no dedicated Ayllu.test.tsx in the a
     renderWithQueryClient(<Ayllu />);
 
     const firstAgent = AYLLU_MAP_FIXTURE.agents[0]!;
-    const node = await screen.findByLabelText(`agente: ${firstAgent.id}`);
+    const node = await screen.findByLabelText(new RegExp(`^agente \\b${firstAgent.id}\\b`));
     fireEvent.click(node);
     await screen.findByText(firstAgent.desc);
     fireEvent.click(screen.getByRole("button", { name: "Ver prompt completo" }));
@@ -394,7 +376,7 @@ describe("Ayllu composition (co-located — no dedicated Ayllu.test.tsx in the a
     });
     renderWithQueryClient(<Ayllu />);
 
-    await screen.findByLabelText(`agente: ${AYLLU_MAP_FIXTURE.agents[0]!.id}`);
+    await screen.findByLabelText(new RegExp(`^agente \\b${AYLLU_MAP_FIXTURE.agents[0]!.id}\\b`));
     expect(screen.queryByLabelText(`skill: ${AYLLU_MAP_FIXTURE.skills[0]!.id}`)).toBeNull();
     expect(screen.getByLabelText(`comando: ${AYLLU_MAP_FIXTURE.commands[0]!.id}`)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Mostrar skills", pressed: false })).toBeTruthy();
@@ -414,7 +396,7 @@ describe("Ayllu composition (co-located — no dedicated Ayllu.test.tsx in the a
       throw new Error(`unexpected fetch: ${url}`);
     });
     renderWithQueryClient(<Ayllu />);
-    await screen.findByLabelText(`agente: ${AYLLU_MAP_FIXTURE.agents[0]!.id}`);
+    await screen.findByLabelText(new RegExp(`^agente \\b${AYLLU_MAP_FIXTURE.agents[0]!.id}\\b`));
     expect(screen.queryByRole("button", { name: /reordenar/i })).toBeNull();
   });
 });

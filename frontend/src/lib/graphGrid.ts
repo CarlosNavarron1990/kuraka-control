@@ -4,7 +4,51 @@
  * single column was ~2400px tall and dominated the whole layout's height).
  * Split into its own file to keep `graphLayout.ts` under
  * `conventions.max_frontend_file_loc`.
+ *
+ * `regionWidth`/`regionHeight`/`placeRegion` joined this file as the named
+ * LOC valve of SCHEMA-FROZEN-REQ-20260829-S9C §6: pure geometry, no
+ * region/kind-specific business rules — `graphLayout.ts` alone crossed 300
+ * LOC once §3.1's per-kind `NODE_DIMENSIONS` replaced the old flat
+ * `GRAPH_NODE_HEIGHT` constant.
  */
+import { NODE_DIMENSIONS } from "./graphDecor.js";
+import type { GraphNodeKind, LayoutPositions } from "./graphLayout.js";
+
+export const LANE_WIDTH = 240;
+export const LANE_GAP_X = 48;
+const REGION_TITLE_HEIGHT = 40;
+const NODE_GAP_Y = 20;
+
+/** Every region is kind-homogeneous — one `NODE_DIMENSIONS` lookup per region. */
+interface SizedRegionSpec {
+  kind: GraphNodeKind;
+  columns: string[][];
+}
+
+function regionRowCount(spec: SizedRegionSpec): number {
+  return Math.max(1, ...spec.columns.map((column) => column.length));
+}
+
+export function regionWidth(spec: SizedRegionSpec): number {
+  const columnCount = Math.max(1, spec.columns.length);
+  return columnCount * LANE_WIDTH + (columnCount - 1) * LANE_GAP_X;
+}
+
+export function regionHeight(spec: SizedRegionSpec): number {
+  const rows = regionRowCount(spec);
+  const nodeHeight = NODE_DIMENSIONS[spec.kind].height;
+  return REGION_TITLE_HEIGHT + rows * nodeHeight + (rows - 1) * NODE_GAP_Y;
+}
+
+export function placeRegion(spec: SizedRegionSpec, regionX: number, regionY: number, positions: LayoutPositions): void {
+  const nodeHeight = NODE_DIMENSIONS[spec.kind].height;
+  spec.columns.forEach((column, columnIndex) => {
+    const columnX = regionX + columnIndex * (LANE_WIDTH + LANE_GAP_X);
+    column.forEach((key, rowIndex) => {
+      positions[key] = { x: columnX, y: regionY + REGION_TITLE_HEIGHT + rowIndex * (nodeHeight + NODE_GAP_Y) };
+    });
+  });
+}
 
 /**
  * Splits `keys` into a grid instead of one column. Column count is DERIVED

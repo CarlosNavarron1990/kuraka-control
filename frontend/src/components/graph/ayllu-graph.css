@@ -1,0 +1,250 @@
+/*
+ * ayllu-graph.css — visual parity layer for `/ayllu` (SCHEMA-FROZEN-
+ * REQ-20260829-S9C). Imported ONCE from `routes/Ayllu.tsx` (freeze §6).
+ * Cero hex acá (AC-T1/A5) — every color is `var(--ayllu-*)` /
+ * `var(--tier-*)` or a `color-mix()` over one of those tokens (§1.3).
+ */
+
+.ayllu-canvas {
+  background: var(--ayllu-ground);
+}
+
+/* -------------------------------------------------------------------- */
+/* Node chrome (§3.4)                                                    */
+/* -------------------------------------------------------------------- */
+
+.node {
+  width: 200px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--ayllu-panel2) 0%, var(--ayllu-panel) 100%);
+  border: 1.5px solid var(--ayllu-line);
+  padding: 9px 11px 8px;
+  transition: box-shadow 0.15s;
+  overflow: hidden;
+}
+
+.node:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.node .aid {
+  font-family: var(--ayllu-font-mono);
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--ayllu-ink);
+}
+
+.node .sub {
+  font-size: 9.5px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ayllu-faint);
+}
+
+.node .row {
+  display: flex;
+  gap: 5px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.node .skc {
+  font-family: var(--ayllu-font-mono);
+  font-size: 8.5px;
+  color: var(--ayllu-skill);
+  background: var(--ayllu-chip-bg);
+  border: 1px dashed color-mix(in srgb, var(--ayllu-skill-border) 33%, transparent);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+.node .mini {
+  font-family: var(--ayllu-font-mono);
+  font-size: 8.5px;
+  color: var(--ayllu-dim);
+}
+
+.node .lock {
+  color: var(--ayllu-deny);
+}
+
+.node .memb {
+  color: var(--ayllu-ok);
+}
+
+/* model-tier border + glow (§1.1, §1.3) — tierClass() returns `null` for an
+   unrecognized model, so the node simply carries no `t-*` class: base line
+   border, no glow, `.aid` in `--ayllu-ink`. */
+.node.t-fable {
+  border-color: var(--tier-fable);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--tier-fable) 25%, transparent);
+}
+.node.t-fable .aid {
+  color: var(--tier-fable);
+}
+.node.t-opus {
+  border-color: var(--tier-opus);
+  box-shadow: 0 0 11px color-mix(in srgb, var(--tier-opus) 22%, transparent);
+}
+.node.t-opus .aid {
+  color: var(--tier-opus);
+}
+.node.t-sonnet {
+  border-color: var(--tier-sonnet);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--tier-sonnet) 22%, transparent);
+}
+.node.t-sonnet .aid {
+  color: var(--tier-sonnet);
+}
+.node.t-haiku {
+  border-color: var(--tier-haiku);
+  box-shadow: 0 0 11px color-mix(in srgb, var(--tier-haiku) 20%, transparent);
+}
+.node.t-haiku .aid {
+  color: var(--tier-haiku);
+}
+
+.node.sel {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 26px color-mix(in srgb, var(--accent) 33%, transparent);
+}
+
+/* dimmed + its two safeguards (§5) */
+.node.dimmed {
+  opacity: 0.2;
+}
+.node.dimmed:focus-visible,
+.node.dimmed:hover {
+  opacity: 1;
+}
+
+.node.skillnode {
+  width: 150px;
+  height: 28px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px dashed var(--ayllu-skill-border);
+  background: var(--ayllu-pill-bg);
+  display: flex;
+  align-items: center;
+}
+.node.skillnode .aid {
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.node.cmdnode {
+  width: 150px;
+  height: 56px;
+  border-color: var(--ayllu-cmd);
+  border-style: dashed;
+}
+
+/* -------------------------------------------------------------------- */
+/* Edges (§4)                                                            */
+/* -------------------------------------------------------------------- */
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+.edge {
+  fill: none;
+  stroke: var(--ayllu-edge);
+  stroke-width: 1.8;
+  opacity: 0.8;
+}
+.edge.rel {
+  stroke-dasharray: 9 7;
+  animation: flow 0.9s linear infinite;
+}
+.edge.cmd {
+  stroke: var(--ayllu-edge-cmd);
+  stroke-dasharray: 3 6;
+  animation: flow 1.8s linear infinite;
+  opacity: 0.45;
+}
+.edge.sedge {
+  stroke: var(--ayllu-skill-border);
+  stroke-width: 1.1;
+  stroke-dasharray: 2 4;
+  opacity: 0.5;
+}
+.edge.hot {
+  stroke: var(--accent);
+  opacity: 1;
+  stroke-width: 2.6;
+  animation-duration: 0.45s;
+}
+.edge.dimmed {
+  opacity: 0.08;
+}
+
+.ebg {
+  fill: var(--ayllu-ground);
+}
+.elabel {
+  font-size: 10.5px;
+  font-weight: 700;
+  fill: var(--ayllu-elabel);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edge {
+    animation: none !important;
+  }
+}
+
+/* dimmed safeguard 2: `prefers-contrast: more` restores each class to its
+   OWN base opacity — never a flat 1, or a dimmed edge would end up MORE
+   visible than the no-selection default (§5.3). */
+@media (prefers-contrast: more) {
+  .node.dimmed {
+    opacity: 1;
+  }
+  .edge.dimmed {
+    opacity: 0.8;
+  }
+  .edge.cmd.dimmed {
+    opacity: 0.45;
+  }
+  .edge.sedge.dimmed {
+    opacity: 0.5;
+  }
+}
+
+/* -------------------------------------------------------------------- */
+/* Regions (§5.5)                                                        */
+/* -------------------------------------------------------------------- */
+
+.region {
+  border: 1.5px dashed var(--ayllu-region-line);
+  border-radius: 14px;
+  pointer-events: none;
+}
+
+/*
+ * `.rl`'s positioning is intentionally NOT the prototype's literal
+ * `top:-9px; left:14px` (which assumes `.rl` nests directly inside its own
+ * `.region` box). This codebase positions the label via an inline
+ * `transform: translate(rect.x, rect.y)` in the SAME viewport-absolute
+ * coordinate space as the backdrop (GraphRegion.tsx's own doc explains
+ * why: nesting would perturb the transform-driven node coordinates). Only
+ * the presentational rules transfer here — position comes from that
+ * existing transform.
+ */
+.rl {
+  background: var(--ayllu-ground);
+  padding: 0 8px;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ayllu-faint);
+  font-weight: 800;
+}

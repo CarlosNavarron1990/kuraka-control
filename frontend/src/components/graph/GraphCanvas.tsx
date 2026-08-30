@@ -1,12 +1,12 @@
 /**
  * GraphCanvas — pan/zoom container for the `/ayllu` graph (AC 11, 15, 16;
- * region layout SCHEMA-FROZEN-REQ-20260825-S9B). Pan/zoom is a CSS
- * `transform: translate(...) scale(...)` on a wrapping div, driven by
- * `useCanvasView` (local state + pointer/wheel/keyboard handlers — no
- * pan/zoom npm dependency, AC 11). Accepts the raw `AylluMap` + a starting
- * position map and derives its own node/edge/region lists, so
- * fixture-driven tests assert directly against the fixture's own counts
- * (AC 18, S3.10/S3.11).
+ * region layout SCHEMA-FROZEN-REQ-20260825-S9B; visual parity + selection
+ * SCHEMA-FROZEN-REQ-20260829-S9C). Pan/zoom is a CSS `transform:
+ * translate(...) scale(...)` on a wrapping div, driven by `useCanvasView`
+ * (local state + pointer/wheel/keyboard handlers — no pan/zoom npm
+ * dependency, AC 11). Accepts the raw `AylluMap` + a starting position map
+ * and derives its own node/edge/region lists, so fixture-driven tests
+ * assert directly against the fixture's own counts (AC 18, S3.10/S3.11).
  *
  * `showSkills`/`showCommands` (D4, B4): toggles filter which regions/nodes/
  * edges RENDER — `computeLayout` already positioned every node regardless
@@ -17,6 +17,12 @@
  * `containerRef` — measuring it directly avoids threading a second,
  * easy-to-drift ref between two components for the same DOM node.
  *
+ * Selection (S9-C §5): the related-set (`computeRelatedSet`) is derived
+ * once here and threaded to both the node layer (`.dimmed`) and
+ * `GraphEdgesLayer` (`.hot`/`.dimmed`) — one source of truth (I9). Escape
+ * and a click on bare canvas background both clear the selection via
+ * `onDeselect` (D4 clear-selection safeguards).
+ *
  * Keyboard: when focused, arrow keys pan and +/- zoom (clamped, same as the
  * mouse/wheel path) — a keyboard-operable equivalent of the pointer
  * gestures, on top of every node already being a real focusable <button>
@@ -26,30 +32,23 @@
  * Reduced motion (PRODUCT.md): the view transition is skipped entirely when
  * `prefers-reduced-motion: reduce` is set.
  */
-import { useEffect, useState } from "react";
-import type { RefObject } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, RefObject } from "react";
 import type { AylluMap } from "@kuraka-control/contracts";
 import { GraphNode } from "./GraphNode.js";
-import { GraphEdge, EDGE_MARKER_ID } from "./GraphEdge.js";
+import { GraphEdgesLayer } from "./GraphEdgesLayer.js";
 import { GraphRegionBackdrop, GraphRegionGroup } from "./GraphRegion.js";
 import {
   collectNodes,
   layoutBounds,
-  GRAPH_NODE_HEIGHT,
-  GRAPH_NODE_WIDTH,
   type GraphNodeRecord,
   type LayoutPositions,
   type RegionBlock,
 } from "../../lib/graphLayout.js";
+import { deriveFaseTxt } from "../../lib/graphDecor.js";
+import { computeRelatedSet, type RelatedSet } from "../../lib/graphSelection.js";
 import { useCanvasView } from "../../lib/useCanvasView.js";
 import { useVisibleLayout } from "../../lib/useVisibleLayout.js";
-
-interface CanvasEdge {
-  key: string;
-  fromKey: string;
-  toKey: string;
-  variant: "relay" | "skill";
-}
 
 interface GraphCanvasProps {
   map: AylluMap;
@@ -57,25 +56,9 @@ interface GraphCanvasProps {
   selectedKey: string | null;
   onSelectNode: (key: string) => void;
   onDragMove: (key: string, x: number, y: number) => void;
+  onDeselect: () => void;
   showSkills: boolean;
   showCommands: boolean;
-}
-
-function buildEdges(map: AylluMap): CanvasEdge[] {
-  return [
-    ...map.edges.map((edge, index) => ({
-      key: `relay:${index}:${edge.from}->${edge.to}`,
-      fromKey: `agent:${edge.from}`,
-      toKey: `agent:${edge.to}`,
-      variant: "relay" as const,
-    })),
-    ...map.skillLinks.map((link, index) => ({
-      key: `skill:${index}:${link.agent}->${link.skill}`,
-      fromKey: `agent:${link.agent}`,
-      toKey: `skill:${link.skill}`,
-      variant: "skill" as const,
-    })),
-  ];
 }
 
 function AylluEmptyState() {
@@ -90,44 +73,28 @@ function AylluEmptyState() {
   );
 }
 
-/** SVG layer: marker defs + one `GraphEdge` per relay/skill link that has both endpoints positioned. */
-function GraphEdgesLayer({ edges, positions }: { edges: CanvasEdge[]; positions: LayoutPositions }) {
-  return (
-    <svg className="absolute overflow-visible pointer-events-none" width={1} height={1} aria-hidden="true">
-      <defs>
-        <marker id={EDGE_MARKER_ID} markerWidth={8} markerHeight={8} refX={7} refY={4} orient="auto">
-          <path d="M0,0 L8,4 L0,8 Z" fill="var(--cord)" />
-        </marker>
-      </defs>
-      {edges.map((edge) => {
-        const from = positions[edge.fromKey];
-        const to = positions[edge.toKey];
-        if (from === undefined || to === undefined) return null;
-        return (
-          <GraphEdge
-            key={edge.key}
-            from={{ x: from.x + GRAPH_NODE_WIDTH, y: from.y + GRAPH_NODE_HEIGHT / 2 }}
-            to={{ x: to.x, y: to.y + GRAPH_NODE_HEIGHT / 2 }}
-            variant={edge.variant}
-          />
-        );
-      })}
-    </svg>
-  );
+/** `agent.region` isn't on `GraphNodeRecord` (only `decor.cyclePhase` is) —
+ *  a tiny lookup against the map keeps `deriveFaseTxt`'s region fallback
+ *  available without widening the record's frozen "one field" shape. */
+function findAgentFaseTxt(map: AylluMap, agentId: string): string | undefined {
+  const agent = map.agents.find((candidate) => candidate.id === agentId);
+  return agent === undefined ? undefined : deriveFaseTxt(agent);
 }
 
 interface GraphRegionsLayerProps {
   blocks: RegionBlock[];
+  map: AylluMap;
   nodesByKey: Map<string, GraphNodeRecord>;
   positions: LayoutPositions;
   selectedKey: string | null;
+  relatedKeys: RelatedSet | null;
   onSelectNode: (key: string) => void;
   onDragMove: (key: string, x: number, y: number) => void;
 }
 
 /** One `GraphRegionGroup` per visible region, each wrapping its OWN member
  *  nodes — the real DOM nesting behind B7's ARIA group requirement. */
-function GraphRegionsLayer({ blocks, nodesByKey, positions, selectedKey, onSelectNode, onDragMove }: GraphRegionsLayerProps) {
+function GraphRegionsLayer({ blocks, map, nodesByKey, positions, selectedKey, relatedKeys, onSelectNode, onDragMove }: GraphRegionsLayerProps) {
   return (
     <>
       {blocks.map((block) => (
@@ -136,16 +103,19 @@ function GraphRegionsLayer({ blocks, nodesByKey, positions, selectedKey, onSelec
             const node = nodesByKey.get(key);
             const position = positions[key];
             if (node === undefined || position === undefined) return null;
+            const dimmed = relatedKeys !== null && !relatedKeys.nodeKeys.has(key);
             return (
               <GraphNode
                 key={key}
                 nodeKey={key}
                 kind={node.kind}
                 label={node.label}
-                agentKey={node.kind === "agent" ? node.id : undefined}
+                decor={node.decor}
+                faseTxt={node.kind === "agent" ? findAgentFaseTxt(map, node.id) : undefined}
                 x={position.x}
                 y={position.y}
                 selected={selectedKey === key}
+                dimmed={dimmed}
                 onSelect={onSelectNode}
                 onDragMove={onDragMove}
               />
@@ -160,14 +130,15 @@ function GraphRegionsLayer({ blocks, nodesByKey, positions, selectedKey, onSelec
 interface GraphViewportProps extends Omit<GraphRegionsLayerProps, "blocks"> {
   view: { x: number; y: number; scale: number };
   prefersReducedMotion: boolean;
-  edges: CanvasEdge[];
   blocks: RegionBlock[];
+  showSkills: boolean;
+  showCommands: boolean;
 }
 
 /** The transformed (pan/zoom) layer: region backdrops, edges, then region
  *  groups (title + nodes) — DOM/paint order keeps backdrops behind edges
  *  and both behind the actual nodes (see GraphRegion.tsx's own doc). */
-function GraphViewport({ view, prefersReducedMotion, edges, blocks, ...regionsLayerProps }: GraphViewportProps) {
+function GraphViewport({ view, prefersReducedMotion, map, blocks, showSkills, showCommands, positions, relatedKeys, ...regionsLayerProps }: GraphViewportProps) {
   return (
     <div
       data-testid="graph-viewport"
@@ -181,8 +152,8 @@ function GraphViewport({ view, prefersReducedMotion, edges, blocks, ...regionsLa
       {blocks.map((block) => (
         <GraphRegionBackdrop key={block.id} block={block} />
       ))}
-      <GraphEdgesLayer edges={edges} positions={regionsLayerProps.positions} />
-      <GraphRegionsLayer blocks={blocks} {...regionsLayerProps} />
+      <GraphEdgesLayer map={map} positions={positions} showSkills={showSkills} showCommands={showCommands} relatedKeys={relatedKeys} />
+      <GraphRegionsLayer blocks={blocks} map={map} positions={positions} relatedKeys={relatedKeys} {...regionsLayerProps} />
     </div>
   );
 }
@@ -222,7 +193,39 @@ function useFitScaleEffect(
   }, [containerRef, positions, setFitScale]);
 }
 
-export function GraphCanvas({ map, positions, selectedKey, onSelectNode, onDragMove, showSkills, showCommands }: GraphCanvasProps) {
+/** A click landing directly on the bare background (never bubbled from a
+ *  node button) clears the selection (D4 safeguard). */
+function handleCanvasClick(event: ReactMouseEvent<HTMLDivElement>, onDeselect: () => void): void {
+  if (event.target !== event.currentTarget) return;
+  onDeselect();
+}
+
+/** Escape clears the selection FIRST; every other key still drives
+ *  `useCanvasView`'s pan/zoom (D4 safeguard). */
+function handleCanvasKeyDown(
+  event: ReactKeyboardEvent<HTMLDivElement>,
+  onDeselect: () => void,
+  handlePanZoomKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => void,
+): void {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    onDeselect();
+    return;
+  }
+  handlePanZoomKeyDown(event);
+}
+
+function useCanvasNodes(map: AylluMap, selectedKey: string | null) {
+  const nodes = collectNodes(map);
+  const relatedKeys = useMemo(
+    () => (selectedKey === null ? null : computeRelatedSet(selectedKey, map)),
+    [map, selectedKey],
+  );
+  const nodesByKey = useMemo(() => new Map(nodes.map((node) => [node.key, node])), [nodes]);
+  return { nodes, nodesByKey, relatedKeys };
+}
+
+export function GraphCanvas({ map, positions, selectedKey, onSelectNode, onDragMove, onDeselect, showSkills, showCommands }: GraphCanvasProps) {
   const [fitScale, setFitScale] = useState<number | undefined>(undefined);
   const {
     view,
@@ -235,38 +238,39 @@ export function GraphCanvas({ map, positions, selectedKey, onSelectNode, onDragM
   } = useCanvasView(fitScale);
   const { blocks, visiblePositions } = useVisibleLayout(map, positions, showSkills, showCommands);
   useFitScaleEffect(containerRef, visiblePositions, setFitScale);
+  const { nodes, nodesByKey, relatedKeys } = useCanvasNodes(map, selectedKey);
 
-  const nodes = collectNodes(map);
   if (map.empty === true || nodes.length === 0) {
     return <AylluEmptyState />;
   }
 
-  const nodesByKey = new Map(nodes.map((node) => [node.key, node]));
-  const edges = buildEdges(map).filter((edge) => edge.variant !== "skill" || showSkills);
-
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-full overflow-hidden rounded-lg"
-      style={{ background: "var(--bg)", border: "1px solid var(--border)" }}
+      className="ayllu-canvas relative w-full h-full overflow-hidden rounded-lg"
+      style={{ border: "1px solid var(--ayllu-line)" }}
       role="group"
-      aria-label="Mapa de agentes, skills y comandos, agrupado por regiones. Arrastrable con el mouse; con el foco en el lienzo, las flechas desplazan la vista y +/- hacen zoom."
+      aria-label="Mapa de agentes, skills y comandos, agrupado por regiones. Arrastrable con el mouse; con el foco en el lienzo, las flechas desplazan la vista y +/- hacen zoom. Escape limpia la selección."
       tabIndex={0}
       onPointerDown={handleBackgroundPointerDown}
       onPointerMove={handleBackgroundPointerMove}
       onPointerUp={handleBackgroundPointerUp}
-      onKeyDown={handleKeyDown}
+      onClick={(event) => handleCanvasClick(event, onDeselect)}
+      onKeyDown={(event) => handleCanvasKeyDown(event, onDeselect, handleKeyDown)}
     >
       <GraphViewport
         view={view}
         prefersReducedMotion={prefersReducedMotion}
-        edges={edges}
+        map={map}
         blocks={blocks}
         nodesByKey={nodesByKey}
         positions={positions}
         selectedKey={selectedKey}
+        relatedKeys={relatedKeys}
         onSelectNode={onSelectNode}
         onDragMove={onDragMove}
+        showSkills={showSkills}
+        showCommands={showCommands}
       />
     </div>
   );

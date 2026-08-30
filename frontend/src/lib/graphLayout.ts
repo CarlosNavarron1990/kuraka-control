@@ -12,7 +12,8 @@
  * this rewrite.
  */
 import type { AylluMap } from "@kuraka-control/contracts";
-import { gridColumnsForWidth } from "./graphGrid.js";
+import { gridColumnsForWidth, LANE_GAP_X, LANE_WIDTH, placeRegion, regionHeight, regionWidth } from "./graphGrid.js";
+import { deriveAgentDecor, NODE_DIMENSIONS, type AgentNodeDecor } from "./graphDecor.js";
 
 export type GraphNodeKind = "agent" | "skill" | "command";
 
@@ -22,6 +23,8 @@ export interface GraphNodeRecord {
   id: string;
   kind: GraphNodeKind;
   label: string;
+  /** Governance decoration (freeze §3.2) — populated for agent nodes only. */
+  decor?: AgentNodeDecor;
 }
 
 export interface NodePosition {
@@ -43,18 +46,10 @@ export interface RegionBlock {
   memberKeys: string[];
 }
 
-const LANE_WIDTH = 240;
-const LANE_GAP_X = 48;
 const REGION_GAP_X = 56;
 const REGION_GAP_Y = 64;
-const REGION_TITLE_HEIGHT = 40;
-const NODE_GAP_Y = 20;
 const START_X = 40;
 const START_Y = 40;
-
-/** Node width shared with GraphCanvas's edge-anchor math (keep in sync). */
-export const GRAPH_NODE_WIDTH = 224;
-export const GRAPH_NODE_HEIGHT = 64;
 
 const REGION_TITLES: Record<RegionId, string> = {
   cycle: "Ciclo /kuraka · fases 1–7",
@@ -77,6 +72,7 @@ export function collectNodes(map: AylluMap): GraphNodeRecord[] {
       id: agent.id,
       kind: "agent" as const,
       label: agent.id,
+      decor: deriveAgentDecor(agent, map),
     })),
     ...map.skills.map((skill) => ({
       key: `skill:${skill.id}`,
@@ -154,6 +150,8 @@ function singleColumn(keys: string[]): string[][] {
 interface RegionSpec {
   id: RegionId;
   title: string;
+  /** Every region is kind-homogeneous — one `NODE_DIMENSIONS` lookup per region. */
+  kind: GraphNodeKind;
   columns: string[][];
 }
 
@@ -161,24 +159,36 @@ function buildRegionSpecs(map: AylluMap): RegionSpec[] {
   const agentKeysByRegion = (region: RegionId): string[] =>
     map.agents.filter((agent) => agent.region === region).map((agent) => `agent:${agent.id}`);
 
-  const cycleSpec: RegionSpec = { id: "cycle", title: REGION_TITLES.cycle, columns: buildCycleColumns(map) };
+  const cycleSpec: RegionSpec = { id: "cycle", title: REGION_TITLES.cycle, kind: "agent", columns: buildCycleColumns(map) };
   // Grid target width (defect B): the cycle region's own width, or one
   // lane as a floor so an empty cycle region still yields a valid grid.
   const gridTargetWidth = Math.max(regionWidth(cycleSpec), LANE_WIDTH);
 
   const specs: RegionSpec[] = [
     cycleSpec,
-    { id: "entry", title: REGION_TITLES.entry, columns: singleColumn(agentKeysByRegion("entry")) },
-    { id: "on-demand", title: REGION_TITLES["on-demand"], columns: singleColumn(agentKeysByRegion("on-demand")) },
+    { id: "entry", title: REGION_TITLES.entry, kind: "agent", columns: singleColumn(agentKeysByRegion("entry")) },
+    {
+      id: "on-demand",
+      title: REGION_TITLES["on-demand"],
+      kind: "agent",
+      columns: singleColumn(agentKeysByRegion("on-demand")),
+    },
     {
       id: "commands",
       title: REGION_TITLES.commands,
+      kind: "command",
       columns: gridColumnsForWidth(map.commands.map((c) => `command:${c.id}`), gridTargetWidth, LANE_WIDTH, LANE_GAP_X),
     },
-    { id: "unclassified", title: REGION_TITLES.unclassified, columns: singleColumn(agentKeysByRegion("unclassified")) },
+    {
+      id: "unclassified",
+      title: REGION_TITLES.unclassified,
+      kind: "agent",
+      columns: singleColumn(agentKeysByRegion("unclassified")),
+    },
     {
       id: "skills",
       title: REGION_TITLES.skills,
+      kind: "skill",
       columns: gridColumnsForWidth(map.skills.map((s) => `skill:${s.id}`), gridTargetWidth, LANE_WIDTH, LANE_GAP_X),
     },
   ];
@@ -186,29 +196,6 @@ function buildRegionSpecs(map: AylluMap): RegionSpec[] {
   // title. Generalized to every region, not only "unclassified" — an empty
   // "commands"/"entry"/"on-demand" band would otherwise render an empty box.
   return specs.filter((spec) => spec.columns.some((column) => column.length > 0));
-}
-
-function regionRowCount(spec: RegionSpec): number {
-  return Math.max(1, ...spec.columns.map((column) => column.length));
-}
-
-function regionWidth(spec: RegionSpec): number {
-  const columnCount = Math.max(1, spec.columns.length);
-  return columnCount * LANE_WIDTH + (columnCount - 1) * LANE_GAP_X;
-}
-
-function regionHeight(spec: RegionSpec): number {
-  const rows = regionRowCount(spec);
-  return REGION_TITLE_HEIGHT + rows * GRAPH_NODE_HEIGHT + (rows - 1) * NODE_GAP_Y;
-}
-
-function placeRegion(spec: RegionSpec, regionX: number, regionY: number, positions: LayoutPositions): void {
-  spec.columns.forEach((column, columnIndex) => {
-    const columnX = regionX + columnIndex * (LANE_WIDTH + LANE_GAP_X);
-    column.forEach((key, rowIndex) => {
-      positions[key] = { x: columnX, y: regionY + REGION_TITLE_HEIGHT + rowIndex * (GRAPH_NODE_HEIGHT + NODE_GAP_Y) };
-    });
-  });
 }
 
 interface LayoutModel {
@@ -275,8 +262,10 @@ export function layoutBounds(positions: LayoutPositions): { width: number; heigh
   let maxY = 0;
   for (const key of keys) {
     const position = positions[key]!;
-    maxX = Math.max(maxX, position.x + GRAPH_NODE_WIDTH);
-    maxY = Math.max(maxY, position.y + GRAPH_NODE_HEIGHT);
+    const kind = key.slice(0, key.indexOf(":")) as GraphNodeKind;
+    const { width, height } = NODE_DIMENSIONS[kind];
+    maxX = Math.max(maxX, position.x + width);
+    maxY = Math.max(maxY, position.y + height);
   }
   return { width: maxX + START_X, height: maxY + START_Y };
 }

@@ -22,11 +22,13 @@ import { useEffect, useState } from "react";
 import type { AylluMap } from "@kuraka-control/contracts";
 import { useAylluMap } from "../api/ayllu.js";
 import { collectNodes, computeLayout, type GraphNodeKind, type LayoutPositions } from "../lib/graphLayout.js";
+import { deriveRelationLines } from "../lib/graphSelection.js";
 import { GraphCanvas } from "../components/graph/GraphCanvas.js";
 import { AylluToggles } from "../components/graph/AylluToggles.js";
 import { NodeDetailPanel, type SelectedNodeDetail } from "../components/graph/NodeDetailPanel.js";
 import { PromptViewer } from "../components/graph/PromptViewer.js";
 import { AppShell } from "../components/AppShell.js";
+import "../components/graph/ayllu-graph.css";
 
 function parseNodeKey(key: string): { kind: GraphNodeKind; id: string } {
   const separatorIndex = key.indexOf(":");
@@ -35,19 +37,20 @@ function parseNodeKey(key: string): { kind: GraphNodeKind; id: string } {
 
 function buildDetail(map: AylluMap, key: string): SelectedNodeDetail | null {
   const { kind, id } = parseNodeKey(key);
+  const relations = deriveRelationLines(key, map);
   if (kind === "agent") {
     const agent = map.agents.find((candidate) => candidate.id === id);
     if (agent === undefined) return null;
-    return { key, kind, id, desc: agent.desc, model: agent.model, phase: agent.phase, skills: agent.skills };
+    return { key, kind, id, desc: agent.desc, model: agent.model, phase: agent.phase, skills: agent.skills, ...relations };
   }
   if (kind === "skill") {
     const skill = map.skills.find((candidate) => candidate.id === id);
     if (skill === undefined) return null;
-    return { key, kind, id, desc: skill.desc, invocable: skill.invocable, fork: skill.fork };
+    return { key, kind, id, desc: skill.desc, invocable: skill.invocable, fork: skill.fork, ...relations };
   }
   const command = map.commands.find((candidate) => candidate.id === id);
   if (command === undefined) return null;
-  return { key, kind, id, desc: command.desc, agents: command.agents, skills: command.skills };
+  return { key, kind, id, desc: command.desc, agents: command.agents, skills: command.skills, ...relations };
 }
 
 function AylluLoadingState() {
@@ -90,7 +93,7 @@ function NodeIndex({ map, onSelect }: { map: AylluMap; onSelect: (key: string) =
 function AylluHeader() {
   return (
     <header>
-      <h1 className="text-2xl font-bold" style={{ color: "var(--accent)" }}>
+      <h1 className="text-2xl font-bold" style={{ color: "var(--accent)", fontFamily: "var(--ayllu-font-display)" }}>
         /ayllu — mapa de agentes
       </h1>
       <p className="mt-1 text-sm" style={{ color: "var(--text-2)" }}>
@@ -153,6 +156,7 @@ function AylluBoard({
             selectedKey={selectedKey}
             onSelectNode={onSelect}
             onDragMove={onDragMove}
+            onDeselect={onDeselect}
             showSkills={showSkills}
             showCommands={showCommands}
           />

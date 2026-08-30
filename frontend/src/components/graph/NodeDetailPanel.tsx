@@ -1,7 +1,12 @@
 /**
  * NodeDetailPanel — side card for the selected graph node (AC 15).
  * Kind-specific fields (model/phase/skills for agents, invocable/fork for
- * skills, agents/skills for commands) render only when present.
+ * skills, agents/skills for commands) render only when present. The
+ * "relaciones" section (SCHEMA-FROZEN-REQ-20260829-S9C §5.4, I5) is the
+ * text-form safeguard for the dimmed graph: a relation is never conveyed
+ * ONLY by opacity — it's always also here as plain text, derived from the
+ * SAME `computeRelatedSet`/`deriveRelationLines` source as the canvas's own
+ * `.hot`/`.dimmed` classes.
  */
 import type { GraphNodeKind } from "../../lib/graphLayout.js";
 
@@ -16,6 +21,9 @@ export interface SelectedNodeDetail {
   invocable?: boolean;
   fork?: boolean;
   agents?: string[];
+  receivesFrom: string[];
+  deliversTo: string[];
+  summonedBy: string[];
 }
 
 interface NodeDetailPanelProps {
@@ -85,6 +93,29 @@ export function NodeDetailPanel({ node, onClose, onViewPrompt }: NodeDetailPanel
         <p className="text-xs" style={{ color: "var(--text-3)" }}>
           invocable: <span style={{ color: "var(--text-2)" }}>{node.invocable ? "sí" : "no"}</span>
         </p>
+      )}
+
+      {(node.receivesFrom.length > 0 || node.deliversTo.length > 0 || node.summonedBy.length > 0) && (
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-3)" }}>
+            relaciones
+          </span>
+          {node.receivesFrom.length > 0 && (
+            <p className="text-xs" style={{ color: "var(--text-3)" }}>
+              recibe de: <span style={{ color: "var(--text-2)" }}>{node.receivesFrom.join(", ")}</span>
+            </p>
+          )}
+          {node.deliversTo.length > 0 && (
+            <p className="text-xs" style={{ color: "var(--text-3)" }}>
+              entrega a: <span style={{ color: "var(--text-2)" }}>{node.deliversTo.join(", ")}</span>
+            </p>
+          )}
+          {node.summonedBy.length > 0 && (
+            <p className="text-xs" style={{ color: "var(--text-3)" }}>
+              convocado por: <span style={{ color: "var(--text-2)" }}>{node.summonedBy.join(", ")}</span>
+            </p>
+          )}
+        </div>
       )}
 
       <button

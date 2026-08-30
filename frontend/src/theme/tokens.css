@@ -58,6 +58,88 @@
   --ag-provider-contract-validator: #1fa8a0;
   --ag-sentry-resolver: #d44ad4;
   --ag-default: var(--text-3);
+
+  /* ayllu graph (S9-C) — SCHEMA-FROZEN-REQ-20260829-S9C §1. Hex crudo SOLO
+     acá; ayllu-graph.css consume TODO por var()/color-mix(), cero hex. */
+
+  /* model tiers (§1.1) — tierClass() in lib/graphDecor.ts maps these; an
+     unrecognized model gets NEITHER class NOR a token here (null, never a
+     default tier). */
+  --tier-fable: #ffb84d;   /* proto --leg */
+  --tier-opus: #c084fc;    /* proto --epi */
+  --tier-sonnet: #6cb8f2;  /* proto --rar */
+  --tier-haiku: #86dd98;   /* proto --com */
+
+  /* surfaces, text ramp, scoped accents (§1.2) */
+  --ayllu-ground: #0d0a13;      /* proto --ground */
+  --ayllu-panel: #171021;       /* proto --panel */
+  --ayllu-panel2: #201730;      /* proto --panel2 */
+  --ayllu-line: #372b4a;        /* proto --line */
+  --ayllu-ink: #efe6d2;         /* proto --ink */
+  --ayllu-dim: #a196a8;         /* proto --dim */
+  --ayllu-faint: #6f6480;       /* proto --faint */
+  --ayllu-ok: #7fd6c9;          /* proto --ok */
+  --ayllu-deny: #e0705f;        /* proto --deny */
+  --ayllu-skill: #cbb36a;       /* proto --sk */
+  --ayllu-cmd: #9d8fd8;         /* proto --cmd */
+  --ayllu-edge: #584a70;        /* proto .edge stroke */
+  --ayllu-edge-cmd: #7a68a8;    /* proto .edge.cmd stroke */
+  --ayllu-elabel: #8d81a0;      /* proto .elabel fill */
+
+  /* additional tokens the CSS-purity instrument (AC-T1/A5) expels from
+     ayllu-graph.css (§1.2 "adicionales") */
+  --ayllu-chip-bg: #141019;         /* proto .skc background */
+  --ayllu-skill-border: #8a6f35;    /* proto .skillnode border / .skc border@33% */
+  --ayllu-pill-bg: #1b1526;         /* proto .skillnode background */
+  --ayllu-region-line: #3b2f52;     /* proto .region border */
+
+  /* font stacks (§2) — the woff2 files are auto-hosted in ./fonts/, no
+     runtime network. Fallback stacks carry the look when a font is still
+     loading (font-display: swap) or unavailable. */
+  --ayllu-font-display: "Cinzel", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --ayllu-font-body: "Alegreya Sans", "Gill Sans", "Segoe UI", system-ui, sans-serif;
+  --ayllu-font-mono: "Spline Sans Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+/*
+ * ayllu graph fonts (S9-C, §2) — auto-hosted woff2, obtained once via
+ * google-webfonts-helper (latin subset) and committed; zero network at
+ * runtime. Licensed OFL (all three families).
+ */
+@font-face {
+  font-family: "Cinzel";
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url("./fonts/cinzel-900.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/alegreya-sans-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/alegreya-sans-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Spline Sans Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/spline-sans-mono-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Spline Sans Mono";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/spline-sans-mono-600.woff2") format("woff2");
 }
 
 /*
