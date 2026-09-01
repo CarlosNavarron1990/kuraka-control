@@ -8,17 +8,21 @@ import { GovernanceBadge } from "../components/GovernanceBadge.js";
 import { DriftBadge } from "../components/DriftBadge.js";
 import { ConfigCard } from "../components/ConfigCard.js";
 import { LayerTabContent } from "../components/LayerTabContent.js";
+import { RetroTabContent } from "../components/RetroTabContent.js";
+import { TelemetryTabContent } from "../components/TelemetryTabContent.js";
 
 // ── Tab definitions ───────────────────────────────────────────────────────────
 
-type ActiveTab = "config" | "layer";
+type ActiveTab = "config" | "layer" | "retro" | "telemetry";
 
 const INTERACTIVE_TABS: Array<{ id: ActiveTab; label: string }> = [
   { id: "config", label: "Config" },
   { id: "layer", label: "Project Layer" },
+  { id: "retro", label: "RETRO" },
+  { id: "telemetry", label: "Telemetría" },
 ];
 
-const INERT_TAB_LABELS = ["RETRO", "Telemetría", "Agentes"] as const;
+const INERT_TAB_LABELS = ["Agentes"] as const;
 
 // ── Inert action buttons (S7) ─────────────────────────────────────────────────
 
@@ -189,10 +193,15 @@ function ErrorPanel({ error }: { error: unknown }) {
  * ProjectDetailShell — /projects/:name route.
  *
  * Fetches GET /api/projects/:name via fetchProjectDetail.
- * Local activeTab state: "config" (default) | "layer".
- *   "config"  → ConfigCard
- *   "layer"   → LayerTabContent (lazy fetch, enabled only when active)
- * RETRO / Telemetría / Agentes tabs remain inert.
+ * Local activeTab state: "config" (default) | "layer" | "retro" | "telemetry".
+ *   "config"    → ConfigCard
+ *   "layer"     → LayerTabContent (lazy fetch, enabled only when active)
+ *   "retro"     → RetroTabContent (lazy; shares the ["project-cycles", name]
+ *                 query with "telemetry", staleTime: Infinity — a tab switch
+ *                 unmounts/remounts this component, but the shared query
+ *                 cache is served instead of refetching)
+ *   "telemetry" → TelemetryTabContent (same shared, infinite-stale query)
+ * Agentes tab remains inert.
  */
 export function ProjectDetailShell() {
   const { name } = useParams<{ name: string }>();
@@ -226,6 +235,12 @@ export function ProjectDetailShell() {
           {activeTab === "config" && <ConfigCard config={data.config} />}
           {activeTab === "layer" && (
             <LayerTabContent name={data.name} />
+          )}
+          {activeTab === "retro" && (
+            <RetroTabContent name={data.name} />
+          )}
+          {activeTab === "telemetry" && (
+            <TelemetryTabContent name={data.name} />
           )}
         </div>
       )}

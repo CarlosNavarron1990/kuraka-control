@@ -1,0 +1,50 @@
+{
+  "req_name": "REQ-20260704-gold-content-apply",
+  "mode": "normal",
+  "status": "completed",
+  "current_phase": null,
+  "phases_completed": [
+    "1",
+    "2",
+    "2.5",
+    "3",
+    "3.9-preflight",
+    "4a",
+    "4b",
+    "5",
+    "5.5",
+    "6",
+    "6.8",
+    "7"
+  ],
+  "phases_pending": [],
+  "started_at": "2026-07-04T18:40:00-05:00",
+  "last_updated": "2026-07-07T01:00:00-05:00",
+  "baseline_red": [],
+  "baseline_green": "make check exit 0 \u2014 532 backend + 96 frontend tests, lint+typecheck clean (pre-Phase-4 pre-flight)",
+  "artifacts": {
+    "req_path": "docs/process/REQ-20260704-gold-content-apply.md",
+    "story_paths": [
+      "docs/process/stories/REQ-20260704-S5c-1-firewall-writeFrameworkPatch.md",
+      "docs/process/stories/REQ-20260704-S5c-2-sidecar-pipeline-dispatch-flip.md",
+      "docs/process/stories/REQ-20260704-S5c-3-modal-copy-template-smoke.md"
+    ],
+    "test_plan_path": "docs/process/test-plans/TEST-PLAN-REQ-20260704-gold-content-apply.md",
+    "frozen_schema_path": "docs/process/schemas/SCHEMA-FROZEN-S5c.md",
+    "review_reports": {
+      "phase_3": "APPROVED_WITH_MINOR (in agent run)",
+      "phase_5": "CHANGES_REQUIRED->resolved (SMOKE-S5c.md); 4 MINOR accepted",
+      "phase_5_5": "APPROVED_WITH_LOW; LOW-1 fixed same cycle (brand field)"
+    }
+  },
+  "phase_4a_progress": {
+    "total_stories": 3,
+    "stories_done": [
+      "S5c-1",
+      "S5c-2",
+      "S5c-3"
+    ],
+    "current": null
+  },
+  "telemetry_path": "docs/process/agent-telemetry/REQ-20260704-gold-content-apply-telemetry.json"
+}

@@ -347,3 +347,6 @@ export const ERROR_CODE = {
   VAULT_UNREADABLE: "VAULT_UNREADABLE",
 } as const;
 export type ErrorCode = (typeof ERROR_CODE)[keyof typeof ERROR_CODE];
+
+// ---- S6: Archived cycles (RETRO + Telemetría tabs) ------------------------------
+export * from "./cycles.js";

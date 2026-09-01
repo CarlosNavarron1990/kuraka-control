@@ -77,7 +77,11 @@ conventions:
   tenant_column_name: ""
   enums_for_states: true                    # RETRO state machine MUST be a typed union/enum (RL-1..RL-7)
   max_file_loc: 400
-  max_function_loc: 50
+  max_function_loc: 50                      # LOGIC functions only (services/repos/domain/lib/hooks)
+  max_render_function_loc: 120              # JSX render bodies (React component functions);
+                                            # split decided S6 Phase-3 re-open — see
+                                            # .claude/project/conventions/function-loc-caps.md
+                                            # (ConfirmApplyModal 237 LOC = registered debt, exceeds BOTH)
   max_frontend_file_loc: 300                # React components stay small
 
 # -----------------------------------------------------------------------------

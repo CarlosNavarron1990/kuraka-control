@@ -9,7 +9,11 @@
     "gates": "6/6 exit 0"
   },
   "phases_completed": [
-    "1+2"
+    "1+2",
+    "3",
+    "4",
+    "5",
+    "6.8"
   ],
   "telemetry": [
     {
@@ -21,6 +25,39 @@
       "budget_ok": false,
       "budget_note": "OVER: 108,386 vs objetivo 40-70K = 1.55x del techo. T0 banda >1.5x -> causa registrada. 8,337 tokens/tool-use sobre 13 usos. CAUSA JUSTIFICADA: el digest cubria la causa y el contrato, pero la pregunta decisiva (si projectReader/layerReader comparten el supuesto roto) exigia leer ambos archivos completos. Era el gasto correcto: decidia si el alcance era de 1 o 3 archivos de produccion, y un fix parcial habria dejado 28 proyectos clickeables hacia una pantalla rota.",
       "key_finding": "ALCANCE DE PRODUCCION = 1 ARCHIVO. grep de la operacion con control positivo: join(.*\"projects\") tiene un unico match de produccion, projectRegistry.ts:43. projectReader.ts:34 DELEGA en listProjects (el detalle hereda el fix). layerReader.ts resuelve desde projectPath + '.claude/project', nunca toca projects/ del vault. Solo entran las fixtures de projectReader.test.ts:352-389 (crean projects/sie_v2.md plano)."
+    },
+    {
+      "phase": "3",
+      "agent": "architect-reviewer",
+      "total_tokens": 96628,
+      "tool_uses": 9,
+      "budget_ok": false,
+      "budget_note": "OVER: 96,628 vs 30-50K = 1.93x. Causa: calibro los 3 greps del freeze antes de congelarlos (par CAL, su primer uso real) y verifico el mapeo 1:1 de fixtures. PRIMER CICLO SIN GATE MUERTO CONGELADO tras dos seguidos que produjeron uno cada uno."
+    },
+    {
+      "phase": "4",
+      "agent": "backend-developer",
+      "total_tokens": 109785,
+      "tool_uses": 33,
+      "budget_ok": true,
+      "budget_note": "EN BANDA: 109,785 vs 60-100K target (1.10x del techo). Encontro el gap de alcance y PARO en vez de expandirlo en silencio."
+    },
+    {
+      "phase": "4-fix",
+      "agent": "backend-developer",
+      "total_tokens": 78400,
+      "tool_uses": 19,
+      "budget_ok": true,
+      "budget_note": "Adenda autorizada: migracion de fixtures de tests/projects.test.ts. 586 passed, 0 failed. Cero aserciones tocadas."
+    },
+    {
+      "phase": "5",
+      "agent": "code-reviewer",
+      "total_tokens": 84716,
+      "tool_uses": 4,
+      "budget_ok": false,
+      "budget_note": "OVER leve: 84,716 vs 40-70K = 1.21x. Solo 4 tool uses — el digest con el diff pegado hizo el trabajo.",
+      "findings": "0 BLOCKER, 0 IMPORTANT, 2 MINOR. Encontro el SEPTIMO verde vacuo del proyecto: el test N2 se titula 'without a skip log' pero solo asserta []; un filtro roto daria ENOTDIR -> skip CON log -> [] igual -> verde."
     }
   ],
   "orchestrator_decisions": {
@@ -36,5 +73,28 @@
     "backend/src/repositories/projectRegistry.test.ts",
     "backend/src/repositories/projectReader.test.ts"
   ],
-  "expected_outcome": "28 proyectos visibles (32 dirs, 28 con registry.md, 4 residuos de mount saltados con log)."
+  "expected_outcome": "28 proyectos visibles (32 dirs, 28 con registry.md, 4 residuos de mount saltados con log).",
+  "commit": "c3c7edc",
+  "final": {
+    "tests": {
+      "backend": 586,
+      "frontend": 123,
+      "total": 709
+    },
+    "gates": "6/6 exit 0",
+    "vault_real": "28 proyectos + 4 lineas de skip en el formato congelado",
+    "smoke": "PASS - los 28 listados; detalle de clinica-dental-2026 con drift, Config leyendo su kuraka.config.yaml real, arbol del layer y preview. 0 errores de consola.",
+    "unlocked": "S2 (header + drift), S3 (tab Config), S4 (layer browser + preview) — tres stories implementadas y hasta hoy inalcanzables"
+  },
+  "scope_gap_found": {
+    "que": "La verificacion de consumidores de la Fase 1 grepeo backend/src y NO backend/tests. tests/projects.test.ts escribia fixtures planas en 4 sitios; sus 20 aserciones quedaron rojas tras el fix.",
+    "atribucion": "Error del ORQUESTADOR en el digest, heredado por el freeze.",
+    "manejo": "El desarrollador PARO y reporto en vez de expandir el alcance. Se autorizo adenda al freeze; migracion 1:1 sin tocar ninguna asercion.",
+    "clase_nueva": "El patron del grep era CORRECTO; el AMBITO estaba incompleto. El par CAL calibra que un instrumento pueda disparar, no que se lo apunte a todo el arbol relevante. Material para el proximo RETRO."
+  },
+  "orchestrator_verification": "Symlink probado EMPIRICAMENTE, no leido del comentario: se planto un symlink en projects/ apuntando a un directorio FUERA del vault con un registry.md que decia name: LEAKED. Resultado: isDirectory()=false, isFile()=false, isSymbolicLink()=true; el filtro deja pasar solo el proyecto real y LEAKED nunca aparece. La contencion se sostiene y el comentario dice la verdad. Es el par CAL aplicado a una afirmacion de seguridad en vez de a un grep.",
+  "open_minors": [
+    "MINOR-1: el test N2 (projectRegistry.test.ts:312-325) no asserta la ausencia de log que promete su titulo. Fix: un vi.spyOn sobre process.stderr.write.",
+    "MINOR-2: comentarios y titulos residuales del esquema plano en projectRegistry.test.ts:5-7,183,193,269. Solo texto."
+  ]
 }

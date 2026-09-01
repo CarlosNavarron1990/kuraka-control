@@ -87,3 +87,73 @@ export async function listProjects(
 
   return results;
 }
+
+/**
+ * Resolves a project `:name` to its VAULT STORE directory
+ * (`<vaultRoot>/projects/<dirname>` — the sibling of `registry.md`, `cycles/`,
+ * `layer/`, etc. written by `kuraka-backup.py`), NOT the project's own
+ * filesystem path (`ProjectSummary.path`, an untrusted-shape string from the
+ * project's own frontmatter — see `projectReader.findProjectByName`).
+ *
+ * Invariant I-1 (structural, not memorable): the returned path is composed
+ * EXCLUSIVELY from `vaultRoot` + strings returned by `readdir` — the request
+ * `:name` is only ever COMPARED (`===`) against each dir's frontmatter
+ * `name`, never concatenated into a path.
+ *
+ * Reuses the `listProjects` walk semantics: only dirents with `isDirectory()`
+ * are considered (a symlinked dirent reports neither `isFile()` nor
+ * `isDirectory()`, so symlinks are excluded automatically — same trap as
+ * `layerReader.ts:145-147`). A dir without a readable/valid `registry.md` is
+ * skipped (mirrors `listProjects`'s per-entry fault tolerance).
+ *
+ * On a duplicate `name` across two directories' frontmatter (0 live
+ * instances today — this is a mechanism guarantee, not a live case), the
+ * FIRST match in readdir order wins; later duplicates are logged to stderr
+ * and otherwise ignored.
+ *
+ * Returns null when no directory's frontmatter `name` matches.
+ * @throws {VaultUnreadableError} when `<vaultRoot>/projects` itself is missing/unreadable.
+ */
+export async function findProjectDirByName(
+  name: string,
+  options: ProjectRegistryOptions,
+): Promise<string | null> {
+  const projectsDir = path.join(options.vaultRoot, "projects");
+
+  let entries: Dirent[];
+  try {
+    entries = await fs.readdir(projectsDir, { withFileTypes: true });
+  } catch (err) {
+    throw new VaultUnreadableError(options.vaultRoot, err);
+  }
+
+  const projectDirs = entries.filter((e) => e.isDirectory());
+
+  let found: string | null = null;
+
+  for (const entry of projectDirs) {
+    const filePath = path.join(projectsDir, entry.name, "registry.md");
+    let summary: ProjectSummary | null;
+    try {
+      const content = await fs.readFile(filePath, "utf-8");
+      summary = parseProjectFrontmatter(matter(content).data);
+    } catch {
+      // Missing/unreadable registry.md — skip (listProjects already logs this class).
+      continue;
+    }
+    if (summary === null || summary.name !== name) continue;
+
+    if (found === null) {
+      // Path composed EXCLUSIVELY of vaultRoot + the readdir dirent name (I-1) —
+      // never the frontmatter `path` field, which points at the project's OWN
+      // filesystem location and is untrusted-shape data.
+      found = path.join(projectsDir, entry.name);
+    } else {
+      process.stderr.write(
+        `[projectRegistry] duplicate name "${name}" found in ${entry.name}; keeping first match\n`,
+      );
+    }
+  }
+
+  return found;
+}

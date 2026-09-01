@@ -12,6 +12,7 @@ import type { Request, Response } from "express";
 import { getProjectList } from "../services/projectList.js";
 import { getProjectDetail } from "../services/projectDetail.js";
 import { getLayerTree, getLayerFile } from "../services/projectLayer.js";
+import { getProjectCycles } from "../services/projectCycles.js";
 import { VaultUnreadableError } from "../repositories/projectRegistry.js";
 
 /** Error code constants — never magic strings. */
@@ -213,6 +214,61 @@ export function createProjectsRouter(options: ProjectsRouterOptions = {}): Route
             code: ERROR_CODE_NOT_FOUND,
             message: "File not found",
             detail: { rel },
+          },
+        });
+        return;
+      }
+
+      res.json(result);
+    } catch (err) {
+      if (err instanceof VaultUnreadableError) {
+        res.status(500).json({
+          error: {
+            code: ERROR_CODE_VAULT_UNREADABLE,
+            message: "Cannot read the Kuraka vault",
+            detail: { path: err.vaultPath },
+          },
+        });
+        return;
+      }
+      throw err;
+    }
+  });
+
+  // ── GET /projects/:name/cycles ──────────────────────────────────────────────
+  // Returns ProjectCyclesResponse (200) or NOT_FOUND (404) or VAULT_UNREADABLE (500).
+  // An absent/non-directory cycles/ degrades to { cycles: [], empty: true } (200),
+  // never 404, for a registered project (A3).
+  router.get("/projects/:name/cycles", async (req: Request, res: Response) => {
+    const { name } = req.params;
+
+    // Defense in depth: reject blank or path-separator-containing names (same
+    // guard as the other :name routes — fires before any lookup).
+    if (
+      !name ||
+      name.trim() === "" ||
+      name.includes("/") ||
+      name.includes("\\")
+    ) {
+      res.status(404).json({
+        error: {
+          code: ERROR_CODE_NOT_FOUND,
+          message: `Project '${name}' is not registered in the vault`,
+          detail: { name },
+        },
+      });
+      return;
+    }
+
+    try {
+      const result = await getProjectCycles(name, { vaultRoot: options.vaultRoot });
+
+      if (result === "NOT_FOUND") {
+        res.status(404).json({
+          error: {
+            code: ERROR_CODE_NOT_FOUND,
+            message: `Project '${name}' is not registered in the vault`,
+            detail: { name },
           },
         });
         return;

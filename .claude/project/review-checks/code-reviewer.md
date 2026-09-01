@@ -75,3 +75,15 @@ verify it, or demand the mark. Evidence: S9B's freeze asserted `readSkillRaw`
 wraps errors in types — it is a bare `fs.readFileSync` (raw ENOENT); the claim
 survived into Phase 4 because nobody had to cite the body
 (SMOKE-REQ-20260825-S9B.md section 5; rules/19 "Reenvio = afirmacion").
+
+## 12) Sort/classify functions over free-form labels: demand a mixed-class fixture
+
+When the diff contains any function that orders, buckets or classifies
+free-form labels (phase names, version strings, status tags), check its tests
+for a fixture that mixes EVERY label class observed in the real data —
+numeric (`3`, `6.8`), suffixed (`4a`, `5-fix`), and hybrids together in one
+input. A fixture drawn from a single class is a FINDING regardless of
+coverage numbers. Evidence: S6 `telemetryStats.ts` `phaseSortKey` sent every
+non-numeric label to `Infinity`, so `4a`/`4b` rendered after `6.8`; 233 tests
+were green because no fixture mixed the classes (S6-SMOKE-1 — caught only by
+the Phase 6.8 browser smoke).

@@ -234,6 +234,54 @@ inline (ahorra tokens en cada invocación).
 
 ---
 
+## LL-015 — Un literal de datos vivos NO entra a un AC congelado sin reproducción del congelador
+
+- **REQ origen**: REQ-20260831-S6-ciclos-telemetria
+- **Síntoma**: el self-report de Fase 4a ("50 telemetrías / 689 runs"; real 51/700)
+  viajó sin verificar por digest → REQ → freeze, donde `689` se congeló como literal
+  del instrumento I-11. Resultado: el instrumento APROBABA la única violación que
+  existía para detectar (A/B demostrado: el patrón viejo da exit 1 sobre un
+  `toBe(700)` plantado — falso negativo, no teoría).
+- **Causa raíz**: cada salto se sintió como "reenviar", no como "afirmar" — pero
+  rules/19 dice reenvío = afirmación, y aplica a números igual que a conducta.
+- **Regla que aplica**: todo literal de datos vivos en un AC lleva pegado el comando
+  que el CONGELADOR corrió (no el artefacto del que se copió); la CAL planta la
+  verdad ACTUAL y un A/B con el literal rancio debe FALLAR en dispararse. Mejor aún:
+  instrumento que computa el valor esperado en ejecución (pipeline de dos etapas,
+  forma de ENMIENDA-4). Ver `conventions/instrument-calibration.md` §Live-data literals.
+
+## LL-016 — El alcance del gate define qué puede fallar: árbol limpio se verifica por LISTADO, no por gates
+
+- **REQ origen**: REQ-20260831-S6-ciclos-telemetria
+- **Síntoma**: un fix-run dejó `frontend/src_RetroTabContent_backup.tsx` (duplicado
+  byte-idéntico) y los tres gates dieron 0: `eslint src` no sale de `src/` y el
+  tsconfig incluye solo `["src","tests"]`. Lo detectó el orquestador listando
+  ficheros cambiados, a 0 tokens.
+- **Causa raíz**: "verde" se leía como "árbol sano", pero un gate solo puede fallar
+  sobre lo que su configuración alcanza; lo de afuera es invisible por construcción.
+- **Regla que aplica**: antes de declarar verde una fase 4/5/6, el orquestador corre
+  `git status --porcelain` (modificados + untracked) y compara el listado COMPLETO
+  contra el set autorizado por la story; fichero extra = BLOCKER. Los fix-runs
+  reportan su propio `git status --porcelain` verbatim.
+  Ver `conventions/green-gate-reach.md`.
+
+## LL-017 — Las fixtures de una función de orden/clasificación deben mezclar TODAS las clases de valor reales
+
+- **REQ origen**: REQ-20260831-S6-ciclos-telemetria
+- **Síntoma**: `phaseSortKey` mandaba toda etiqueta no numérica a `Infinity`, así
+  que `4a`/`4b`/`5-fix` se dibujaban detrás de `6.8`. 233 tests verdes: ninguna
+  fixture mezclaba fases numéricas con sufijadas. Lo encontró el smoke de Fase 6.8
+  en navegador (jsdom tampoco lo habría visto en layout, pero este defecto era de
+  LÓGICA y una fixture mixta lo atrapaba en unit test).
+- **Causa raíz**: fixtures muestreadas de una sola clase de etiqueta (la dominante);
+  la función solo se ejercitó en el camino donde era correcta.
+- **Regla que aplica**: toda función que ordena/agrupa/clasifica etiquetas libres
+  exige al menos una fixture con TODAS las clases observadas en los datos reales,
+  mezcladas en un mismo input (numéricas + sufijadas + híbridas). Fixture monoclase
+  = finding de review. Ver `review-checks/code-reviewer.md` §12.
+
+---
+
 ## Formato para nuevas lecciones
 
 Cuando el `final-auditor` produce un retro con una lección nueva, añade una

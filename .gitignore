@@ -19,3 +19,9 @@ dist/
 
 # Playwright MCP scratch (smoke-test driver artifacts)
 .playwright-mcp/
+.claude/rules/18-duplication-aware-refactor.md
+.claude/rules/19-evidence.md
+.claude/.kuraka-mount-manifest.json
+# Tool scratch dirs (never track)
+.impeccable/
+.claude/agent-memory/

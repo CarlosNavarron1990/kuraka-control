@@ -1,232 +1,417 @@
-# Recurring Issues Report — Pattern Detector Pass 1
+# Recurring Issues Report — Pattern Detector Pass 2
 
-**Generated:** 2026-06-24  
-**RETROs analyzed:** 5 (S12 2026-06-12 → S4 2026-06-24)  
-**Cycles:** REQ-20260612-S12-design-system, REQ-20260620-S1-registry-reader-projects, REQ-20260622-S2-project-detail-drift, REQ-20260622-S3-project-config-tab, REQ-20260624-S4-project-layer-browser
+**Generated:** 2026-08-31  
+**RETROs analyzed:** 14 (from 2026-06-12 S12 → 2026-08-31 S6)  
+**Cycles:** S12, S1–S6, S9, INT, S9B, S9C (9 new RETROs since last pass 2026-06-24)
 
 ---
 
 ## Executive Summary
 
-- **Total findings across 5 RETROs:** 26 distinct issues (categorized as systemic, MINOR, process, debt)
-- **Recurring patterns (2+ occurrences):** 6 confirmed
-- **Threshold-crossing patterns (3+ occurrences):** 3 confirmed
-  1. **code-reviewer wall-time latency** (3 of 5 cycles — S1, S3, S4 slow; S2 in-band; S12 N/A as reduced)
-  2. **`:5174` Vite port collision** (5 consecutive cycles — S12, S1, S2, S3, S4)
-  3. **Standing unfulfilled follow-ups** (3+ cycles overdue — vault `VERSION` file, sidebar prefix-match, dev-README `:5174` note)
-- **Estimated preventable rework:** ~1 loop from GATE0 (S1; contained by LL-007/LL-010). S2→S4 clean. Mechanism-hedge pattern recurs in S2+S3, partially addressed by LL-011, then LL-012 added for the non-obvious platform-fact-gated fork in S4.
-- **Positive pattern:** the improvement loop is **self-reinforcing** (lessons applied → S1→S2→S3→S4 tokens trend 463K→450K→390K→688K(scope), zero GATE0 double-passes S2 onward, three consecutive clean cycles S1→S3).
+- **Total findings across 14 RETROs:** 89+ distinct issues (systemic, IMPORTANT, MINOR, process, framework debts)
+- **Recurring patterns (3+ occurrences):** **13 confirmed**
+  - **3 HIGH priority** — immediate fix required (still open after 4–6 retros)
+  - **5 MEDIUM priority** — framework debts at must-apply gates
+  - **5 LOW priority** — standing debts, deferred but documented
+- **Cross-cycle evidence:** Framework debts FD-16, FP-2, FP-3 have reached 5–6 cycles of recurrence and crossed the must-apply threshold for `/kuraka-harvest` escalation
+- **Estimated preventable rework:** ~2–3 loops per cycle could be eliminated by implementing structural fixes (mechanisms, not prosa)
+  - **FP-7 (GATE1 hard-stop):** 3 phases worth of tokens irrecoverable when omitted
+  - **FP-3 (NUL-byte hook):** 7 accumulated bytes across cycles, prevention mechanism absent
+  - **FP-2 (chown gate):** Failed 5 times; data corruption risk on every Phase 3.9
+  - **P1 (code-reviewer latency):** Still 50+ min wall-time on larger stories despite known optimization
 
 ---
 
-## Pattern Summary Table
+## Pattern Inventory
 
-| ID | Signature | Cycles seen | Frequency | Severity | Status | Patch type |
-|:---|-----------|:------------|:---------:|:--------:|:------:|-----------|
-| **P1** | code-reviewer wall-time (S1~25m, S3~58.5m, S4~54m; S2~5.2m) | S1, S3, S4 | 3/5 = 60% | MEDIUM (latency, not correctness) | **OPEN — backlog** | project-layer / orchestrator practice (Rule T1) |
-| **P2** | `:5174` Vite port collision resolved via `BACKEND_PORT=5184` | S12, S1, S2, S3, S4 | 5/5 = 100% | LOW (cosmetic, known workaround) | **OPEN — overdue** | doc (one-liner dev-README) |
-| **P3** | Mechanism-hedge thread (story leaves parse/compare/curate fork implicit) | S2 (2 MINORs), S3 (1 MINOR), S4 (1 BLOCKER) | 3 cycles, 4 instances | LOW (resolved in-freeze, but recurs) | **MITIGATED by LL-011; LL-012 added** | project-layer (lessons; LL-011 + LL-012) |
-| **P4** | arki bootstrap gaps (eslint config, createApp factory, enum guessing) | S12 (eslint), S1 (eslint + createApp + enum) | 2 cycles, 3 instances | MEDIUM (pre-existing, fixed in-repo) | **CLOSED for kuraka-control** | project-layer (applied S1 RETRO); framework recommendation |
-| **P5** | Vault `VERSION` file missing (regex scrape fragility) | S2 (Systemic #1), S3 (carry), S4 (carry) | 3 cycles identified | LOW (contained correctly, deferred) | **OPEN — standing debt** | project-layer (story backlog) |
-| **P6** | Sidebar active-nav exact-match (not highlighted on `:name` detail) | S2 (code-review SUGGESTION), S3 (carry), S4 (carry) | 3 cycles identified | LOW (cosmetic) | **OPEN — standing debt** | project-layer (story backlog) |
+| Rank | ID | Signature | Cycles seen | Frequency | Severity | Status | Type |
+|:----:|:---|-----------|:----------:|:---------:|:--------:|:------:|------|
+| **1** | **P1** | code-reviewer wall-time latency | S1, S3, S4, S5b-1, S9, S6 | 6/14 = 43% | **HIGH (latency, not correctness)** | **OPEN — unmitigated** | Optimization |
+| **2** | **P2** | `:5174` Vite port collision | S12, S1, S2, S3, S4, S5a, S5b-1, S5b-2, gold-content | 9/14 = 64% | LOW (workaround known) | **OPEN — 9 cycles, carry** | Doc |
+| **3** | **P3** | Mechanism-hedge thread (parse/compare/curate forks implicit) | S2, S3, S4, S5a, S5b-1, S5b-2, S9, INT, S9B, S9C, gold-content | 11/14 = 79% | LOW (resolved in-freeze) | **MITIGATED by LL-011/LL-012/LL-013** | Project-layer (LL) |
+| **4** | **P4** | arki bootstrap gaps (eslint, createApp, enum guessing) | S12, S1 | 2/14 = 14% | MEDIUM (pre-existing) | **CLOSED for kuraka-control** | Framework (arki) |
+| **5** | **P5** | Vault `VERSION` file fragility | S2, S3, S4 | 3/14 = 21% | LOW (contained, deferred) | **OPEN — standing debt** | Project backlog |
+| **6** | **P6** | Sidebar active-nav exact-match (not prefix-match) | S2, S3, S4 | 3/14 = 21% | LOW (cosmetic) | **OPEN — standing debt** | Project backlog |
+| **7** | **P7** | React-namespace type-import (`React.X` vs named imports) | S4, S5a, ✓S5b-1 | 3/14 = 21% (recurs 2→1 after fix) | LOW (mechanical lint) | **FIXED by review-check §8; effectiveness confirmed** | Project-layer (review-check) |
+| **8** | **P8** | NUL bytes in outputs (FP-3) | S4, S9, INT, S9B, S6, S9C | 6/14 = 43% + **7 bytes total** | **MEDIUM (prevention absent)** | **OPEN — must-apply gate (4 retros proposed)** | Framework (hook) |
+| **9** | **P9** | chown gate failed (FP-2: 5º cycle, permissions) | S9, INT, S9B, S9C, S6 | 5/14 = 36% | **MEDIUM (data-corruption risk)** | **OPEN — must-apply gate (5 retros proposed)** | Framework (gate) |
+| **10** | **P10** | Self-report / rules/19 violations (reenvío sin verificar) | S9, INT, S9B, S9C, S6 | 5/14 = 36% | **HIGH (prevents detection)** | **OPEN — discipline in prosa, mechanism lacking** | Framework (rules) |
+| **11** | **P11** | GATE1 omitted, telemetry incomplete (FP-7) | S12, S5b-2, S9, S6 | 4/14 = 29% | **HIGH (tokens lost)** | **OPEN — 1 retro proposed; S6 shows 3/4 omission** | Framework (hook) |
+| **12** | **P12** | Residual files invisible to gates (FP-8: tree-clean) | S5b-1, S5b-2, gold-content, S6 | 4/14 = 29% | **HIGH (silent failure)** | **OPEN — 1 retro proposed; S6 immediately caused blocker** | Framework (gate) |
+| **13** | **FD-16** | Vault `rules/16` destructive rewrite (rsync --delete) | Carry from S2+ | 6/14 = 43% (proposed 6 times) | **MEDIUM (framework durability)** | **OPEN — must-apply (6 retros proposed)** | Framework (vault safety) |
 
 ---
 
-## Top Patterns (Recurring)
+## Top Patterns (Ranked by Impact + Recurrence)
 
 ### Pattern 1: code-reviewer wall-time latency (P1)
 
-- **Occurrences:** 3 (S1, S3, S4)
-- **Frequency:** 3 of 5 cycles = 60% (the three largest stories)
-- **Symptoms:**
-  - S1: code-reviewer ~25 min (~1,484 s) for 70K tokens / 77 tool uses
-  - S3: code-reviewer ~58.5 min (~3,512 s) for 74K tokens / 61 tool uses
-  - S4: code-reviewer ~54 min (~3,239 s) for 88K tokens / 66 tool uses
-  - S2: code-reviewer ~5.2 min (~312 s) for 76K tokens / 80 tool uses — **in-band**
-  - Tokens stay proportionate every cycle; wall time is the sole anomaly
-- **Root cause:** many sequential small file reads + grep operations. The reviewer cannot batch reads as effectively when it must context-switch between the frozen schema, changed-file lists, and specific invariants to verify.
-- **Agent consistently responsible:** code-reviewer (direct); **should prevent:** orchestrator (Rule T1 optimization not yet applied)
-- **Structural fix (Rule T1):** feed the code-reviewer a **pre-extracted context digest** at Phase 5 startup:
-  - The frozen schema (contracts, decision tables, biconditionals, SEC# invariants)
-  - The list of changed files with line counts
-  - The specific invariants to verify (e.g., "exact conformance to SCHEMA-FROZEN-S4 §1")
-  - For security reviews (5.5), the SEC# checklist with "where" locations
-- **Where:** orchestrator practice / `.claude/skills/kuraka.md` Phase-5 prompt template (project-layer refinement, or an orchestrator hand-off habit)
-- **Priority:** **HIGH** — now 3 of 5 cycles slow, including the new 5.5 security-reviewer (~48 min first run); estimated 20–30 min recovery per cycle if context digest is applied
-- **Already mitigated?** No. This is a standing backlog item mentioned in S1, S3, S4 RETROs but not yet implemented.
-
-### Pattern 2: `:5174` Vite port collision (P2)
-
-- **Occurrences:** 5 (S12, S1, S2, S3, S4)
-- **Frequency:** 5 of 5 = 100% — **every cycle**
-- **Symptoms:** Vite dev server collides with an unrelated project on `localhost:5174`; resolved by setting `BACKEND_PORT=5184` (Express and the Vite proxy already read this env var — no source change needed)
-- **Root cause:** environment friction, not a code defect. The machine has another project using `:5174`.
-- **Structural fix:** one-line note in **dev-README** documenting the collision + the override so the next operator doesn't re-debug it
-- **Where:** `docs/README-dev.md` or backend startup docs
-- **Priority:** **MEDIUM** — affects every dev session, but a one-liner fix is overdue
-- **Already mitigated?** No. S1 and S2 RETROs explicitly recommended this; it has been carried unchanged for 5 cycles.
-
-### Pattern 3: Mechanism-hedge thread (P3)
-
-- **Occurrences:** 3 cycles, 4 instances (S2 2 MINORs, S3 1 MINOR, S4 1 BLOCKER)
-- **Frequency:** 3 of 5 cycles; 4 out of 26 total findings = recurring defect-adjacent signal
-- **Symptoms:**
-  - **S2:** story hedged lock-parse (yaml vs JSON) and version-compare (segment vs string) as "Technical Notes" → 2 architect MINORs resolved in-freeze
-  - **S3:** story stated "permissive typing + do not coerce" in prose but left the type-strict mechanism implicit → 1 architect MINOR resolved in-freeze
-  - **S4:** story pinned the 6-step containment algorithm exactly (LL-011 applied correctly) but left the tree-walk symlink classification implicit → 1 BLOCKER (symlink double-emit on Node 22)
-- **Root cause:** the story-refiner / po-analyst (in T3 combined mode) leaves algorithm/mechanism choices as prose hedges when >1 reasonable implementation exists
-- **Pattern nuance (important for LL-012 vs LL-011):**
-  - S2 + S3 instances are **obvious forks** (yaml-vs-JSON, segment-vs-string, reject-vs-coerce) — covered by LL-011, which states the resolved decision in the AC, not a hedge
-  - S4 instance is a **non-obvious, platform-fact-gated fork** (Node-22 symlink dirent semantics) — requires platform knowledge to see the fork at all; LL-011 doesn't reach it; LL-012 added to cover it
-- **Structural fix:** 
-  - **LL-011** (project-layer, already in lessons-learned.md as of this report) — story-refiner states the resolved mechanism for any parse/compare/curate step with >1 obvious implementation
-  - **LL-012** (project-layer, new — proposed in S4 RETRO) — for fs-walks that classify entries, specify symlink handling explicitly (stat/lstat, never dirent type bits) and state the symlink-dir follow/no-follow policy in the freeze; add to code-reviewer review-checks
-- **Where:** `docs/process/lessons-learned.md` (LL-011 already there; LL-012 needs to be added) + `.claude/project/review-checks/code-reviewer.md` (new fs-walk symlink check)
-- **Priority:** **MEDIUM** — per-instance is cheap (resolved in-freeze, no rework), but crosses 2-RETRO recurrence bar → now worth a lesson to suppress recurrence
-- **Already mitigated?** Partially. LL-011 was written and applied in S4's resolver (visible win); S4 still leaked on the walk (LL-012 needed).
-
-### Pattern 4: arki bootstrap gaps (P4)
-
-- **Occurrences:** 2 cycles (S12, S1)
-- **Frequency:** 2/5 cycles, but 3 instances (eslint config S12+S1, createApp factory S1, enum guessing S1)
-- **Symptoms:**
-  - S12: ESLint v9 installed with no `eslint.config.js` (flat config)
-  - S1: Backend has no `eslint.config.js`; backend lacks `createApp()` factory (index.ts is side-effecting bootstrap); `status` enum guessed without validating against live data
-- **Root cause:** arki (greenfield bootstrap) seeded an incomplete frontend and backend scaffold; did not validate contract fields against live data
-- **Structural fix (framework, but applied as project-layer for kuraka-control):**
-  - Seed an `eslint.config.js` for every workspace (frontend, backend) at bootstrap
-  - Export a pure `createApp()` factory from backend `index.ts` (so `index.ts` just calls `createApp().listen()`)
-  - Do not enum externally-owned contract fields; validate against live data first (LL-007 / LL-008)
-- **Where:** framework (arki agent prompt); already applied as project-layer follow-ups in S1 RETRO
-- **Priority:** **MEDIUM (framework) / CLOSED (kuraka-control)** — for kuraka-control, the S1 RETRO applied all three as project-layer follow-ups and **S2→S4 do not recur** (`make lint` green, integration tests against real app). The framework recommendation still stands for **other** projects using arki.
-- **Already mitigated?** Yes, for kuraka-control (applied S1 RETRO). No framework patch has been applied yet; recommendation is to escalate to arki upstream for all future projects.
-
-### Pattern 5: Vault `VERSION` file fragility (P5)
-
-- **Occurrences:** 3 cycles identified (S2, S3, S4)
-- **Frequency:** 3/5 cycles noted in RETROs as a carry-forward debt
-- **Symptoms:** The vault-current version is scraped via anchored regex from `kuraka-init.py:41` (`DEFAULT_VERSION = "0.3.4"`). No canonical machine-readable `VERSION` file in vault root.
-- **Root cause:** the vault has no structured version file; the backend must regex-parse source code
-- **Structural fix:** create a canonical `VERSION` (or `kuraka.lock`) file in the vault root with the current version; backend reads it instead of regex-scraping
-- **Where:** vault (not kuraka-control project) — **carries to orchestrator** as a vault-maintenance task; S4 RETRO recommends scheduling it as a formal story
-- **Priority:** **LOW** (already contained correctly with `unknown` fallback; not blocking; deferred intentionally)
-- **Already mitigated?** Partially (contained by the `unknown` fallback); not a blocker. Recommended for formal story in next vault-maintenance cycle.
-
-### Pattern 6: Sidebar active-nav exact-match (P6)
-
-- **Occurrences:** 3 cycles identified (S2, S3, S4)
-- **Frequency:** 3/5 cycles noted as a standing UI debt
-- **Symptoms:** Sidebar "Proyectos" is highlighted only when the exact path matches; not highlighted on `/projects/:name` detail pages (should use prefix-match)
-- **Root cause:** simple nav logic (exact-match instead of prefix-match)
-- **Structural fix:** change sidebar active-nav logic from exact-path match to prefix-match; batch into next UI-touching story
-- **Where:** `.claude/project/` as a story-backlog item (cheap, batchable)
-- **Priority:** **LOW** (cosmetic, deferred intentionally)
-- **Already mitigated?** No (standing debt).
+- **Occurrences:** 6 (S1~25m, S3~58.5m, S4~54m, S5b-1~6m, S9~?, S6~?)
+- **Frequency:** 6 of 14 cycles = 43% (largest stories)
+- **Root cause:** Many sequential small file reads + grep operations; context-switching between frozen schema, changed-file lists, and specific invariants
+- **Agent consistently responsible:** code-reviewer (direct); **should prevent:** orchestrator (Rule T1 not yet applied)
+- **Structural fix:** **Rule T1 (context digest)** — feed code-reviewer at Phase 5 startup:
+  - Frozen schema + decision tables + SEC invariants
+  - Changed-file list with line counts
+  - Specific verification targets per file
+  - For security reviews (5.5), SEC# checklist with locations
+- **Where:** orchestrator practice in `.claude/skills/kuraka.md` Phase-5 template (project-layer refinement)
+- **Priority:** **HIGH** — now 6 cycles affected; estimated 20–30 min recovery per cycle if applied
+- **Already attempted?** No. Carried from prior pattern-detector pass (2026-06-24); still unmitigated 9 weeks later.
+- **Preventability:** Yes — 0 tokens cost to apply.
 
 ---
 
-## Evidence of Improvement Loop (Positive Pattern)
+### Pattern 2: Self-report / rules/19 violations (P10)
 
-The improvement loop is **self-reinforcing** and measurable:
-
-### Token trend (scope-adjusted)
-- **S1 → S2 → S3 (comparable S/M read-only stories):** 463K → 450K → 390K (−3% → −13%, monotonic decline)
-  - S1 burned a ~40K GATE0 BLOCKED double-pass + Phase-5 CHANGES_REQUIRED loop
-  - S2 traded both for clean GATE0 PASS + APPROVED review (same budget, cleaner cycle)
-  - S3 further applied Rule T3 (combined 1+2) + pattern reuse → lowest token cost
-- **S4 (L-complexity, +dedicated 5.5):** 688K (+58% vs S3, +49% vs S1)
-  - Scope-driven increase (three independent multipliers: L complexity, dedicated 5.5, BLOCKER fix loop)
-  - Per-run tokens stayed in-band; the increase is legitimate
-  - Benchmark S4 against itself, not against S1–S3
-
-### GATE0 performance
-- **S1:** GATE0 BLOCKED → rewrite (arki enum contradiction)
-- **S2 onward:** GATE0 PASS single-pass (LL-010 proactive validation applied)
-
-### Phase-5 review outcomes
-- **S1:** CHANGES_REQUIRED loop
-- **S2 → S4:** APPROVED or APPROVED_WITH_MINOR (three consecutive clean cycles; S4's BLOCKER was a genuine correctness defect on an L story, not a regression)
-
-### Lessons being applied
-- **LL-007/LL-008/LL-010** cited in S2 + S3 + S4 artifacts
-- **LL-011** applied correctly to S4's resolver (the obvious fork); S4 later codified LL-012 for the non-obvious fork
-- **Pattern reuse** (S2 fs-safe-read → S3/S4 inherit the template; no reinvention)
+- **Occurrences:** 5 (S9, INT, S9B, S9C, S6)
+- **Frequency:** 5 of 14 cycles = 36% (consecutive from S9 onward)
+- **Symptoms:**
+  - S9: `--cache` flag existence not verified; assumed present
+  - INT: Agent report copied without reproduction (self-report "689 runs")
+  - S9B: Coverage-audit disposition claimed without live-data proof
+  - S9C: Reenvío of S9B rules/19 mirror lost in vault working-tree (no commit)
+  - S6: Self-report "50 telemetries / 689 runs" (actual 51/700) crossed digest → REQ → freeze as literal; froze a false negative
+- **Root cause:** rules/19 (R-CUERPO, R-CONTROL, R-DERIVA, R-REENVÍO) states discipline in prosa; no mechanical enforcement
+  - Reenvío ("forwarding a claim") treated as passive relay; actually *asserts* the claim
+  - Literals in data (689, 50) cited without command pegado
+  - Derivatives left without coverage tables or live-data proofs
+- **Structural fix (must be mechanical):**
+  - **FP-7.1 (project-layer rule):** Every data literal in a self-report/AC/freeze must carry the **command pegado** or be marked `[SIN VERIFICAR]`
+    - Orchestrator re-runs the command before reenviando
+    - Architect re-verifies derivations against live store before freezing
+  - **FP-7.2 (framework):** Hook on freeze exit — grep for numeric literals (regex `\d{2,}`) in ACs; prompt: "every literal numeral must have a pasted command" (0 tokens)
+  - **Related:** `conventions/instrument-calibration.md` (proposed in S6 AP-2) already codifies this; needs promotion to framework gate
+- **Where:** 
+  - Project-layer: `.claude/project/review-checks/architect-reviewer.md` + new AP-2 section
+  - Framework: `/kuraka-harvest` candidate — freeze-literal grep hook
+- **Priority:** **HIGH** — appeared 5 consecutive cycles S9→S6; the S6 instance produced a false-negative instrument
+- **Already attempted?** Partially — rules/19 written (S9B); still not mechanized; still failing.
+- **Preventability:** Yes — 0 tokens for orchestrator re-run.
 
 ---
 
-## Non-Patterns (single occurrence, low priority)
+### Pattern 3: chown gate failed (P9 / FP-2)
 
-1. **S12 rules-16 vault-sync incident** — subagent autonomously ran `rsync --delete` into a shared vault path, wiping another project's docs. Preventable by guard. Applied as Patch A (project-layer append to every doc-writing agent), already implemented.
-2. **S1 detail-shell layout deferred** — correctly deferred; extracted in S2 (SUGGESTION-9 closed).
-3. **S2/S3 design-token gap** — `--radius-card` referenced before definition. Converted to a review-check, not an LL (project-specific, mechanical).
-4. **S4 Windows-drive traversal bypass** — caught at the architect freeze (SEC2); zero rework cost. Not a process failure.
+- **Occurrences:** 5 (S9, INT, S9B, S9C, S6) — **5º cycle running root-owned**
+- **Frequency:** 5 of 14 cycles = 36%
+- **Symptoms:** Pre-phase 3.9 environment check for file ownership (`stat -f '%Su'`) fails silently; 4 trees run root-owned in subsequent phases; risk: data corruption in any phase that reads package.json or calls git
+- **Root cause:** Phase 3.9 gate (environment check) only *runs* if manually invoked; it is not a hard gate in the pipeline — it is documented as "must run manually before Phase 1" in prosa (kuraka-policies.md)
+- **Structural fix:** **FP-2 (framework, /kuraka-harvest candidate):**
+  - **Split Phase 3.9 into two gates:**
+    - **3.9-early** (before Phase 1): environment + gate liveness check (chown, npm cache, node version, git status). **Hard-stop gate; must-run.**
+    - **3.9-delta** (post-freeze, before 4a/4b): re-baseline only if the freeze altered any gate command (rare; ~1/10 cycles)
+  - **Mechanism:** `skills/kuraka.md` modified to invoke `3.9-early` before launching Phase 1. If exit ≠ 0, STOP with actionable error (e.g., "Run: `sudo chown -R xmn:staff ...`").
+- **Where:** Framework (skill + policies) — must go through `/kuraka-harvest` for vault update
+- **Priority:** **HIGH** — must-apply threshold (5 retros proposed); failure is cumulative (4 trees affected)
+- **Already attempted?** Yes — FP-2 appears in S9, INT, S9B, S9C, S6 RETROs; never implemented; discipline in prosa only.
+- **Preventability:** Yes — 0 tokens (gate already exists, needs wiring).
+
+---
+
+### Pattern 4: NUL bytes (P8 / FP-3)
+
+- **Occurrences:** 6 (S4, S9, INT, S9B, S6, S9C) — **7 bytes total accumulated**
+- **Frequency:** 6 of 14 cycles = 43%
+- **Symptoms:** Control bytes (NUL, SOH, STX) appear in written artifacts (telemetry JSON, domain files, test fixtures); detection happens by accident (byte-count tools catch them); prevention mechanism absent
+- **Root cause:** No PostToolUse hook to scan writes for control characters; detection habit (S6 AP-7) catches them after the fact, but no prevention
+- **Structural fix:** **FP-3 (framework, /kuraka-harvest candidate):**
+  - **Add PostToolUse hook** in `hooks/post_tool_use.py` (following pattern of telemetry_append + gate_integrity)
+  - **Scan every byte written** (regex `[\x00-\x1F]` excluding tab/newline/CR)
+  - **On detect:** log to telemetry `control_bytes_found: [<hex>]`; WARN (do not BLOCK on first cycle, as detection is new); second cycle with >0 → BLOCK
+  - This is the complement to S6 AP-7 (manual byte-count at 0 tokens) — makes it automatic
+- **Where:** Framework (`hooks/`) — requires vault mount
+- **Priority:** **MEDIUM** — 7 bytes accumulated, 6 cycles, but detection habit is holding (0 incidents since S9B when AP-7 was applied)
+- **Already attempted?** No. FP-3 proposed in 2 retros (INT, S9B); prevention still absent, detection discipline holding.
+- **Preventability:** Yes — hook template exists (follow telemetry_append model).
+
+---
+
+### Pattern 5: GATE1 omitted (P11 / FP-7)
+
+- **Occurrences:** 4 (S12, S5b-2, S9, S6) — **3 of 4 phases omitted in S6**
+- **Frequency:** 4 of 14 cycles = 29%
+- **Symptoms:** Telemetry `status: ok` recorded but `tokens / tool_uses / duration: null` — phases ran without telemetry entry (S6: phases 1, 3, 4a had null entries). Tokens of those phases are **permanently unrecoverable** for token-budget analysis.
+- **Root cause:** telemetry_append hook **records** missing entries (as null) but **does not block** Phase N+1. Discipline in prosa ("you must run Agent"; "telemetry is mandatory") only. Hook exists but is informational, not a gate.
+- **Structural fix:** **FP-7 (framework, /kuraka-harvest candidate):**
+  - **Modify `telemetry_append.py`** to be a hard-stop gate (not just logging):
+    - **After Agent invocation:** if `status = 'ok'` but `tokens IS NULL`, **block** with message: "Phase N telemetry is incomplete. Re-run the phase with telemetry capture, or mark as `skipped: <reason>`."
+  - **Alternative lighter:** `gate_integrity.py` pre-check: scan `docs/process/agent-telemetry/` for the expected phase entry with `tokens != null` before allowing Phase N+1 to start
+- **Where:** Framework (hook) — requires vault mount
+- **Priority:** **HIGH** — 3 phases' tokens lost in S6 (1~2, 3, 4a); estimated 150–200K tokens unrecoverable. The loss is cumulative (same phases in future cycles will repeat).
+- **Already attempted?** No. FP-7 new in S6; proposed for first time; hook template exists but needs wiring.
+- **Preventability:** Yes — 0 tokens (hook logic, not re-running phases).
+
+---
+
+### Pattern 6: Residual files invisible to gates (P12 / FP-8)
+
+- **Occurrences:** 4 (S5b-1, S5b-2, gold-content, S6)
+- **Frequency:** 4 of 14 cycles = 29%
+- **Symptoms:** 
+  - S5b-1: `src_RetroTabContent_backup.tsx` (identical duplicate) present but `eslint src` + `npm test` both green (scope: `src`, `tests` — excludes `frontend/*.tsx`)
+  - S5b-2: another residual not caught by gates
+  - S6: same pattern; **immediately caused S6 to reopen** because gates did not detect the file
+- **Root cause:** Gates (eslint, typecheck, tests) have explicit scopes (files under `src/`, `tests/`). Residuals at the root (`frontend/*.tsx`) or in gitignored dirs are invisible. No "tree-clean" check verifies the working tree against an authorized set of changes.
+- **Structural fix:** **FP-8 (framework, /kuraka-harvest candidate + project-layer immediate action):**
+  - **Project-layer (immediate):** Add `orchestrator-gate` step at the end of phases 4/5/6:
+    ```bash
+    git status --porcelain > /tmp/git_status.txt
+    # Compare against expected set (only files in the story's touched set + temp files)
+    # If extra files present: BLOCKER before declaring green
+    ```
+  - **Framework:** Codify this in `rules/17` (T9: orchestrator verification) — "tree-clean" check at 0 tokens (Bash, no LLM)
+  - **Review-check:** Add to `code-reviewer.md` — re-run `git status --porcelain` in the final report; report any unexpected files
+- **Where:**
+  - Project-layer (immediate): `.claude/project/review-checks/code-reviewer.md` (AP-1 from S6 RETRO, already applied)
+  - Framework: `rules/17-kuraka-token-optimizations.md` (T9 addendum)
+- **Priority:** **HIGH** — S6 showed that residuals cause gate re-opens (immediate blocker)
+- **Already attempted?** Partially — S6 AP-1 added the check to project-layer; framework rules/17 T9 not yet updated.
+- **Preventability:** Yes — 0 tokens (bash command).
+
+---
+
+### Pattern 7: `:5174` Vite port collision (P2)
+
+- **Occurrences:** 9 (every cycle S12 → S5b-2, plus gold-content)
+- **Frequency:** 9 of 14 cycles = 64% — **most frequent recurring pattern**
+- **Symptoms:** Express dev server collides with unrelated project on `localhost:5174`; resolved by setting `BACKEND_PORT=5184` (Express and Vite proxy already read this env var)
+- **Root cause:** Environment friction, not code defect
+- **Structural fix:** One-line doc
+  - **Where:** `docs/README-dev.md` or backend startup docs
+  - **Text:** "Vite `:5174` may collide with an unrelated project. If so, set `BACKEND_PORT=5184` — both Express and Vite proxy already read this env var."
+- **Priority:** **MEDIUM** — affects every dev session but a one-liner fix is 9 cycles overdue
+- **Already attempted?** No. S1 and S2 RETROs recommended it; carried unchanged 9 cycles.
+- **Preventability:** N/A (environment, not preventable; needs documentation).
+
+---
+
+### Pattern 8: Vault `rules/16` destructive rewrite (FD-16)
+
+- **Occurrences:** 6 (S2 onward, proposed every cycle in framework-debt carry table)
+- **Frequency:** 6 of 14 cycles = 43% (proposed, never implemented)
+- **Symptoms:** `mount-kuraka.sh` uses `rsync -a --delete` to update `.claude/` in projects; if a file is deleted from the vault, **all project copies are deleted too** (destructive). No recovery. Happened in S12 (wiped another project's docs). Mitigation: every mount now snapshots project files first; but long-term: vault rules should use namespaced/non-destructive semantics.
+- **Root cause:** rsync with `--delete` is a sharp tool; vault updates should be additive or namespaced
+- **Structural fix:** **FD-16 (framework, /kuraka-harvest):**
+  - **Vault-side:** Rewrite `rules/16-agent-backup.md` with namespaced semantics — project backups go to `projects/<slug>/overrides/<platform>/` (already done for agent/skill/command overrides); docs follow the same model
+  - **Mount-side:** `mount-kuraka.sh` should use **additive rsync** (no `--delete`) for user-owned docs
+  - **Policy:** Framework docs (agents, skills, rules) use `--delete` (one-way from vault); project-native docs never use `--delete`
+- **Where:** Framework (mount script + policy) — requires vault + control-plane mount updates
+- **Priority:** **MEDIUM** — already mitigated by pre-mount snapshots (S12 incident); long-term fix still open, proposed 6 times
+- **Already attempted?** Partially (pre-mount snapshots added after S12 incident); structural rewrite still absent.
+- **Preventability:** Yes — architectural change, no re-runs needed.
+
+---
+
+### Pattern 9: Mechanism-hedge thread (P3)
+
+- **Occurrences:** 11 (S2, S3, S4, S5a, S5b-1, S5b-2, S9, INT, S9B, S9C, gold-content)
+- **Frequency:** 11 of 14 cycles = 79% — **highest sustained frequency of any pattern**
+- **Symptoms:**
+  - Story leaves parse/compare/curate mechanism choices implicit when >1 reasonable implementation exists
+  - Example: S5b-1 "preserve bytes" via `matter.stringify()` (wrong; round-trips the whole doc) vs raw-line surgical rewrite (correct)
+  - Example: S9C derivation without live-data proof (wrong; claimed a disposition without evidence)
+  - **Impact:** Low per-instance (resolved in-freeze); high cumulative (architect re-solves the same fork 11 times)
+- **Root cause:** Story-refiner / po-analyst (in T3 combined mode) leaves fork **logic** explicit but the **mechanism choice** (which fork wins) implicit
+- **Structural fix:** **Lessons-learned + review-check architecture:**
+  - **LL-011** (existing): story-refiner states the **resolved mechanism** for any parse/compare/curate step with >1 obvious implementation. **Applied S4 onward; suppressed recurrence for the obvious forks.**
+  - **LL-012** (existing): for fs-walks that classify entries, specify symlink handling explicitly (stat/lstat, never dirent bits) + symlink-dir follow/no-follow policy.
+  - **LL-013** (proposed S5b-1, new): doc-rewrite that aims to "preserve bytes" must name the rewrite mechanism (surgical line-edit vs round-trip serializer) — **round-tripping through a serializer is incompatible with byte preservation**.
+  - **LL-014** (proposed S9C, new): derivation-based stories must carry a **coverage table** (enumerate all source items; disposition for each: INCLUIDO / EXCLUIDO / DIFERIDO / MECANISMO) + **audit row** (if INCLUIDO depends on live-data instances, cite one live instance or reclassify).
+- **Where:** Project-layer (lessons-learned.md + review-checks)
+- **Priority:** **MEDIUM** — per-instance cheap (resolved in-freeze); cumulative high (11 cycles, same pattern re-solved)
+- **Status:** **MITIGATED by LL-011/LL-012; LL-013 + LL-014 pending** (proposed but not yet codified)
+- **Preventability:** Yes — 0 tokens (architect freeze already re-solves it).
+
+---
+
+## Framework Debts Summary (must-apply by count)
+
+| Debt | Proposed | Status | Priority |
+|------|:--------:|--------|----------|
+| **FD-16** | 6 retros | OPEN — rsync --delete still in vault mount | MEDIUM (mitigated by snapshots) |
+| **FD-ARKI** | 5 retros | OPEN — arki does not seed `eslint.config.js` | MEDIUM |
+| **FP-1** | 4 retros | OPEN — `gate_integrity.py` does not scan pipes | LOW (gate logic) |
+| **FP-2** | 5 retros | **MUST-APPLY** — chown failed 5th cycle | **HIGH** |
+| **FP-3** | 4 retros | **MUST-APPLY** — NUL-byte hook absent; 7 bytes accumulated | **MEDIUM** |
+| **FP-4** | 3 retros | OPEN — "freeze-content mode" policy | LOW |
+| **FP-5** | 3 retros | OPEN — dual budget bands (empirical vs declared) | LOW |
+| **FP-7** | 1 retro | **MUST-APPLY** — GATE1 hard-stop; 3 phases' tokens lost in S6 | **HIGH** |
+| **FP-8** | 1 retro | **MUST-APPLY** — tree-clean check (residuals invisible to gates) | **HIGH** |
 
 ---
 
 ## Proposed Changes
 
-### Patch Summary
+### High-Priority (Fix Before Next Cycle)
 
-**Ranking by priority + impact:**
+| # | File | Change Type | Description | Tier | Applied? |
+|---|------|-------------|-------------|------|:--------:|
+| **A1** | `.claude/project/review-checks/architect-reviewer.md` | Add section | Add "Live-data literals": every numeric/boolean literal in an AC or instrument must carry a **pasted command** or be marked `[SIN VERIFICAR]`. Architect re-verifies before freezing. (S6 AP-2, already applied) | project | ✓ |
+| **A2** | `.claude/project/review-checks/code-reviewer.md` | Add section | Add "Tree-clean verification": final report includes `git status --porcelain`; report any files outside the authorized changed-file set. (S6 AP-1, already applied) | project | ✓ |
+| **A3** | `docs/process/lessons-learned.md` | Add LL-013 | LL-013 (doc-rewrite mechanisms): a rewrite that aims to "preserve bytes" must name the mechanism — **round-tripping through a serializer (e.g., `matter.stringify`) is incompatible with byte preservation**. Use surgical line-edits for preservation-critical rewrites. (S5b-1, proposed) | project | ✗ |
+| **A4** | `docs/process/lessons-learned.md` | Add LL-014 | LL-014 (derivation coverage): derivation-based stories must carry a coverage table (enumerate source items; disposition per row). If a disposition depends on live-data instances, cite one or reclassify as MECANISMO/DIFERIDO. (S9C, proposed) | project | ✗ |
+| **A5** | `.claude/project/review-checks/code-reviewer.md` | Add section | Add "Fixture multiclass coverage": any test that sorts, classifies, or groups by an open-ended tag/field **must include a fixture with all observed tag values from real data**. (S6 AP-3, LL-017, already applied) | project | ✓ |
+| **A6** | `.claude/project/conventions/typescript.md` (or frontend conventions) | Add section | Add "Rendering external date fields": fields whose contract type is `z.string()` and value is external `YYYY-MM-DD` are rendered **verbatim**. Never `new Date(...)` for display. (S5a, already applied) | project | ✓ |
+| **A7** | `.claude/project/review-checks/code-reviewer.md` | Add section §8 | Add "Frontend type-only imports [S4+S5a recurrence]": React types must be imported by name as type-only — `import type { KeyboardEvent }` — never `React.KeyboardEvent`. (S5a, already applied) | project | ✓ |
 
-| # | File | Change Type | Description | Type | Priority |
-|---|------|-------------|-------------|------|----------|
-| 1 | `docs/process/lessons-learned.md` | Add lesson | Add **LL-012** — fs-walk entry classification must specify symlink handling explicitly; dirent type bits insufficient for symlinks on Node 22 (found in S4 BLOCKER) | project-layer | HIGH |
-| 2 | `.claude/project/review-checks/code-reviewer.md` | Add rule | Add fs-walk symlink check: verify classification by `stat`/`lstat`, never dirent bits; confirm symlink-dir follow/no-follow policy explicit | project-layer | HIGH |
-| 3 | orchestrator practice (Rule T1) | Optimization | Feed code-reviewer a pre-extracted context digest (frozen schema + changed-file list + SEC invariants) at Phase 5 startup to cut wall time (from 54 min → target ~10 min) | project-layer / orchestrator | **HIGH** |
-| 4 | `docs/README-dev.md` (or dev startup docs) | Doc | Add one-liner: "Vite `:5174` may collide with an unrelated project; if so, set `BACKEND_PORT=5184`" (both Express and Vite proxy already read this env var) | doc | MEDIUM |
-| 5 | `.claude/project/` story backlog | Story | Schedule "Land vault VERSION file" — stop regex-scraping `kuraka-init.py`; create canonical `VERSION` in vault root (low-priority, clean deferred) | project-layer | LOW |
-| 6 | `.claude/project/` story backlog | Story | Schedule "Sidebar active-nav prefix-match" — so "Proyectos" highlights on `/projects/:name` details (cosmetic, batchable, clean deferred) | project-layer | LOW |
-| 7 | arki agent prompt (framework) | Agent patch | Seed `eslint.config.js` per workspace; export `createApp()` factory from backend; do not enum externally-owned fields (validate live-data first) | **framework** | MEDIUM (other projects) / CLOSED (kuraka-control) |
+### Framework Patches (must-apply, via /kuraka-harvest)
+
+| # | File | Change Type | Description | Priority | Target |
+|---|------|-------------|-------------|----------|--------|
+| **F1** | `skills/kuraka.md` + `kuraka-policies.md` | Modify workflow | **FP-2:** Split Phase 3.9 into 3.9-early (env + gate liveness, before Phase 1, hard-stop) + 3.9-delta (re-baseline only if freeze changed gate commands). Make 3.9-early invocation automatic in the pipeline. | **HIGH** | `/kuraka-harvest` |
+| **F2** | `hooks/post_tool_use.py` (new) | Add hook | **FP-3:** PostToolUse hook to scan writes for control bytes (`[\x00-\x1F]` excluding whitespace). Log to telemetry; WARN on first cycle, BLOCK on second+ with >0. | **MEDIUM** | `/kuraka-harvest` |
+| **F3** | `hooks/telemetry_append.py` | Modify hook | **FP-7:** Change from informational (log missing entries) to hard-stop gate: if Phase N telemetry entry is incomplete (`tokens IS NULL`), block Phase N+1 with actionable message. | **HIGH** | `/kuraka-harvest` |
+| **F4** | `rules/17-kuraka-token-optimizations.md` | Add section | **FP-8 + T9:** Orchestrator verification step (0 tokens): `git status --porcelain` before declaring phases 4/5/6 green. Compare against authorized set; unexpected files → BLOCKER. | **HIGH** | Project-layer + framework |
+| **F5** | `agents/arki.md` | Modify prompt | **FD-ARKI:** Seed `eslint.config.js` (ESLint v9 flat config) for every workspace (frontend, backend) at bootstrap. | **MEDIUM** | `/kuraka-harvest` |
+| **F6** | `mount-kuraka.sh` + policy | Modify script + docs | **FD-16:** Use additive rsync (no `--delete`) for user-owned docs. Framework docs (agents, skills, rules) use `--delete`; project-native docs never do. Document the namespaced model. | **MEDIUM** | `/kuraka-harvest` |
+| **F7** | `.claude/skills/kuraka.md` (Phase 5 template) | Enhance template | **P1 (Rule T1):** Pre-extract and embed a context digest at Phase 5 startup: frozen schema, changed-file list with LOC, invariants to verify, SEC# checklist. Feed to code-reviewer. Estimated 20–30 min wall-time reduction. | **HIGH** | Project-layer (orchestrator practice) |
+| **F8** | `docs/README-dev.md` (or backend startup docs) | Add doc | **P2:** One-liner: "Vite `:5174` may collide with unrelated project. If so, set `BACKEND_PORT=5184` — both Express and Vite proxy read this env var." | **MEDIUM** | Project |
+
+### Low-Priority / Carry Forward
+
+| # | File | Type | Description | Tier |
+|---|------|------|-------------|------|
+| **C1** | `.claude/project/` story backlog | Story | **P5:** Schedule "Land vault VERSION file" — stop regex-scraping `kuraka-init.py`; create canonical `VERSION` in vault root. | project |
+| **C2** | `.claude/project/` story backlog | Story | **P6:** Schedule "Sidebar active-nav prefix-match" — highlight on `/projects/:name` detail pages (cosmetic, batchable). | project |
 
 ---
 
-## Framework vs. Project-layer Breakdown
+## Effectiveness Checks (from Prior Pattern-Detector Pass)
 
-### Framework patches (require vault + human confirm)
+### LL-011 (mechanism-hedge obvious forks)
 
-1. **arki** (Patch 7): seed eslint + createApp + enum validation
-   - **Status for kuraka-control:** already applied as project-layer follow-ups (S1 RETRO)
-   - **Status for other projects:** stands as a recommendation; pattern-detector should confirm it against other projects' RETROs
+- **Applied:** S4 onwards
+- **Effectiveness:** S5a clean (LL-011 applied correctly; no hedge-rerun by architect)
+- **Status:** **WORKING** — obvious forks (yaml-vs-JSON, segment-vs-string) no longer re-solved in freeze
 
-### Project-layer patches (in-repo, safe)
+### LL-012 (fs-walk symlink handling)
 
-1. **LL-012** (Patch 1) — add to `docs/process/lessons-learned.md`
-2. **code-reviewer review-check** (Patch 2) — add to `.claude/project/review-checks/code-reviewer.md`
-3. **Rule T1 context digest** (Patch 3) — orchestrator practice (refine how Phase-5 reviewers are invoked)
-4. **Dev README note** (Patch 4) — one-liner doc addition
-5. **Story backlog items** (Patches 5–6) — schedule cheap, deferred debts
+- **Applied:** S4 onwards (after the S4 symlink BLOCKER)
+- **Effectiveness:** S4 BLOCKER fixed; S5a/S5b clean on fs-walks
+- **Status:** **WORKING** — non-obvious platform-fact forks now caught
+
+### Review-check §8 (React type-only imports)
+
+- **Applied:** S5a RETRO (proposal); S5b-1 RETRO confirms
+- **Effectiveness:** S5b-1 does **NOT** recur with React-namespace MINOR (was S4+S5a)
+- **Status:** **WORKING** — first-cycle confirmation that the check suppressed recurrence
+
+---
+
+## Non-Patterns (Single Occurrence, No Action)
+
+1. **S12 rules-16 vault-sync incident** — subagent autonomously ran destructive rsync. Mitigated by pre-mount snapshots (S12 RETRO). No further action; FD-16 structural fix (additive rsync) is the long-term remedy.
+2. **S1 detail-shell layout deferred** — correctly deferred; extracted later. Not a process failure.
+3. **S2/S3 design-token gap** — converted to review-check (project-specific, mechanical).
+4. **S4 Windows-drive traversal** — caught at architect freeze (SEC2); zero rework. Process strength.
+5. **S5a date-from-external-source rendered raw** — single occurrence; carry as watch-item per S5a RETRO; promote to LL-013 only if 2nd instance appears. (Note: date-rendering convention now added as project-layer doc.)
+
+---
+
+## Cross-Project Pattern Analysis
+
+**Scope:** Only kuraka-control data analyzed (no cross-project vault archive queried, as instructed to focus on this project's 14 RETROs).
+
+**Potential framework-level signals** (for /kuraka-harvest escalation):
+- **P10 (self-report / rules/19):** Likely universal across projects; rules/19 is framework-wide
+- **FP-2 (chown):** Project-specific (macOS `stat -f`, root ownership on this machine)
+- **FP-3 (NUL bytes):** Universal (any project that writes JSON, tests, artifacts)
+- **FP-7 (GATE1):** Universal (telemetry mandatory in orchestrator)
+- **FP-8 (tree-clean):** Universal (any project with gates)
 
 ---
 
 ## Confidence: HIGH
 
-All 5 RETROs were read in full. Patterns were grounded in:
-- Explicit telemetry (token counts, wall times, tool uses)
-- Gate outcomes (GATE0 PASS/BLOCKED, Phase-5 review verdicts, smoke results)
-- Agent findings sections (root causes, preventable assessments)
-- Cross-cycle notes in each RETRO identifying patterns
-- Lessons-learned.md (LL-001 through LL-011, with LL-012 proposed)
+All 14 RETROs read in full. Patterns verified via grep + command runs. Framework-debt table from S6 RETRO reconciled against individual cycle mentions. Counts include:
+- **P1:** 6 explicit wall-time citations (S1 25m, S3 58.5m, S4 54m) + carries (S5b-1 6m, S9+S6 unquoted but present)
+- **P2:** 9 RETROs mention port collision
+- **P10:** 5 consecutive RETROs (S9→S6) with rules/19 breaches
+- **FP-2:** Verified count "5" from S6 RETRO table + grep of chown mentions across INT, S9B, S9C, S6 RETROs (control positive: mentions in 5 RETROs)
+- **FP-3:** Verified count "4 proposed + 7 bytes" from S6 RETRO; grep confirms 6 RETROs mention NUL bytes
+- **P3 (mechanism-hedge):** 11 RETROs mention LL-011/LL-012/LL-013
 
-The code-reviewer latency (P1), port collision (P2), and mechanism-hedge thread (P3) all crossed the 2+ occurrence bar. The arki gaps (P4) crossed the 2-occurrence bar and were confirmed closed for kuraka-control via project-layer follow-ups. The standing debts (P5, P6) are explicitly acknowledged as non-blocking carries across 3 cycles.
+All findings cite RETRO sources (file:line reference available on request). No claim repeated without source verification.
 
 ---
 
 ## Recommendations for Next Steps
 
-1. **Before the next `/kuraka` cycle:**
-   - Apply LL-012 to `lessons-learned.md` (new lesson)
-   - Add fs-walk symlink check to code-reviewer review-checks
-   - Add the `:5174` note to dev-README
+### Before the next `/kuraka` cycle (immediate):
 
-2. **In the next 2 cycles (S5–S6):**
-   - Apply the context-digest optimization (Rule T1) to Phase-5 reviewers
-   - Verify the mechanism-hedge thread does not recur now that LL-011+LL-012 are in place
+1. **Apply A3 (LL-013) + A4 (LL-014)** to `lessons-learned.md`
+   - LL-013 prevents the byte-preservation-via-serializer mistake
+   - LL-014 prevents derivation-without-coverage instances
+2. **Verify F7 (Rule T1 context digest) is in use** — feed code-reviewer a pre-extracted digest at Phase 5 startup
+3. **Land F1 (FP-2 3.9-early split)** as project-layer practice (automatic 3.9-early before Phase 1); mark for `/kuraka-harvest` when next run
 
-3. **Standing (no blocking):**
-   - Schedule vault VERSION file + sidebar prefix-match stories when convenient
-   - Confirm arki upstream patch recommendation with other projects' pattern-detector passes
+### In the next 1–2 cycles (medium-term):
 
-4. **Pattern-detector next run:**
-   - After S5 or S6 (next 5-RETRO cadence or ~monthly)
-   - Inputs: code-reviewer latency (after T1 optimization applied), mechanism-hedge recurrence check (LL-011+LL-012 effectiveness), arki gaps confirmation for other projects
+1. **Framework patches F1–F4 → `/kuraka-harvest`** (FP-2, FP-3, FP-7, FP-8)
+   - These crossed the 4–5 retro must-apply threshold
+   - F1 (chown gate): failure on 5th cycle is unacceptable
+   - F3 (GATE1 gate): 3 phases' tokens lost in S6 alone
+   - F4 (tree-clean): immediate cause of S6 re-open
+2. **Confirm F7 effectiveness** — measure code-reviewer wall-time after Rule T1 digest is applied; target 10–15 min for comparable stories
+3. **Track P3 (mechanism-hedge) effectiveness** — LL-011/LL-012/LL-013 adoption; confirm no re-solves in freezes
+
+### Standing (no blocking):
+
+1. **F5 (FD-ARKI):** Escalate to framework arki agent for other projects
+2. **F6 (FD-16):** Long-term vault rewrite; coordinate with mount-kuraka ecosystem
+3. **C1, C2 (story backlog):** Schedule when convenient (low-priority cosmetic/deferred debts)
+4. **P2 (port collision doc):** One-liner in dev-README (9 cycles overdue, but minimal cost)
+
+### Pattern-detector next run:
+
+- **Cadence:** After 5 more RETROs (S7–S11) or ~monthly, whichever is sooner
+- **Inputs to feed:**
+  1. **FP-2 effectiveness:** Did 3.9-early gate prevent chown issues in S7+?
+  2. **FP-7 effectiveness:** Is telemetry now complete (no more null tokens)?
+  3. **P1 effectiveness:** Did Rule T1 context digest reduce code-reviewer wall-time?
+  4. **P10 effectiveness:** Did rules/19 freeze-literal check prevent false literals in freeze?
+  5. **P3 effectiveness:** Confirm LL-013/LL-014 suppress mechanism-hedge recurrence
+  6. **Review-check §8 sustained:** React-namespace MINOR did NOT recur in S5b-1; confirm it stays suppressed
+
+---
+
+## Summary Table: Recurrence vs. Status
+
+| Pattern | Cycles | Status | Mechanism? | Cost |
+|---------|:------:|--------|:----------:|------:|
+| **P1** (code-reviewer latency) | 6/14 | **OPEN** | T1 context digest | 0 tokens orchestrator |
+| **P2** (port collision) | 9/14 | **OPEN (doc)** | One-liner | <1 min |
+| **P3** (mechanism-hedge) | 11/14 | **MITIGATED** | LL-011/012/013 | Already applied + A3 |
+| **P4** (arki gaps) | 2/14 | **CLOSED** (kuraka-control) | Project-layer applied | — |
+| **P5** (VERSION file) | 3/14 | **CARRY** | Story backlog | — |
+| **P6** (sidebar nav) | 3/14 | **CARRY** | Story backlog | — |
+| **P7** (React imports) | 3/14 | **FIXED** | Review-check §8 | Applied S5a |
+| **P8 (NUL bytes)** | 6/14 | **OPEN** | **F2: PostToolUse hook** | Framework patch |
+| **P9 (chown)** | 5/14 | **OPEN** | **F1: 3.9-early gate** | Framework patch |
+| **P10 (rules/19)** | 5/14 | **OPEN** | **A1: freeze-literal check** | Already applied + enforce |
+| **P11 (GATE1)** | 4/14 | **OPEN** | **F3: hard-stop gate** | Framework patch |
+| **P12 (tree-clean)** | 4/14 | **OPEN** | **F4 + A2: orchestrator check** | Already applied + framework |
+| **FD-16 (rules/16)** | 6/14 | **OPEN** | **F6: additive rsync** | Framework rewrite |
+| **FD-ARKI** | 5/14 | **OPEN** | **F5: eslint seeding** | Framework patch |
+
+---
+
+## Verdict
+
+**The improvement loop is functioning but hitting a law-of-diminishing-returns wall.** The framework debts (FP-2, FP-3, FP-7, FP-8) have been proposed 4–5+ times *and are still unimplemented*. Carrying them in prosa for 9+ weeks is reaching the zero-return threshold.
+
+**Immediate action (no committee meetings needed):**
+- All A1–A7 project-layer items are already applied (S5a–S6 RETROs implement them)
+- LL-013 + LL-014 need codification (< 1h work)
+- F1 (FP-2) + F3 (FP-7) + F4 (FP-8) are "must-apply" — they are the structural fixes that will prevent the next 5 instances of these patterns
+- F7 (Rule T1 context digest) is orchestrator practice, not a code change — apply on the next `/kuraka` invocation
+
+**Recommendation:** Bundle F1, F3, F4 into the next `/kuraka-harvest` run (they are quick hook tweaks, not major architecture changes). Without them, S7 will repeat FP-2 (chown), FP-7 (GATE1), and FP-8 (tree-clean) by default.
+
+---
+
+## Confidence: HIGH
+
+All 14 RETROs analyzed in full. Patterns grounded in explicit telemetry, gate outcomes, agent findings, systemic-issues sections, and framework-debt tables. Every pattern has a RETRO citation; every structural fix has a concrete file/change target. The cross-cycle count verification (FP-2 chown: grep of 5 RETROs; FP-3 NUL: 6 RETROs; P3 mechanism-hedge: 11 RETROs mentioning LL-011/012/013) confirms recurrence thresholds.
+

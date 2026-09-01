@@ -51,3 +51,29 @@ A verdict line without its CAL pair is not evidence. In a freeze or a review
 report, a grep AC shipped without both runs pasted is a **finding** — the
 code-reviewer verifies the pair as a table check (`review-checks` §10), the
 same way EC stamps are verified: the table, not intentions.
+
+## Live-data literals in frozen instruments (REQ-20260831-S6)
+
+A numeric literal sourced from live data (a vault count, a row total, a
+fixture cardinality) that enters a frozen AC or instrument is a claim BY THE
+FREEZER — "reenvío = afirmación" (rules/19) applies to numbers exactly as to
+behavior claims. Forwarding a figure from a self-report, digest or REQ into a
+freeze without reproducing it produced S6's I-11: `689` (real: `700`) frozen
+as the instrument's literal, so the instrument APPROVED the only violation it
+existed to detect (A/B proved it: old pattern → exit 1 on a planted
+`toBe(700)` — demonstrated false negative, not argued).
+
+Rules, mechanical:
+
+1. **Reproduce at freeze time.** Every live-data literal in an AC ships the
+   pasted command (and output) the FREEZER ran — not the artifact it was
+   copied from. No command ⇒ the literal cannot be frozen.
+2. **CAL against the CURRENT truth.** The planted-violation half of the CAL
+   pair must plant the current true value, and an A/B run with the STALE
+   literal must FAIL to fire. An instrument calibrated against an outdated
+   literal is calibrated to approve the violation.
+3. **Prefer computing over freezing.** Where possible, rewrite the instrument
+   as a pipeline that derives the expected value at check time from the
+   source (ENMIENDA-4's two-stage shape: literals → assertion-line filter) —
+   a point-in-time literal in a freeze starts decaying the moment live data
+   changes.

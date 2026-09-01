@@ -7,11 +7,11 @@
  * - degrade: one valid + one malformed .md → returns only the valid one
  * - unreadable: non-existent vaultRoot → rejects with VaultUnreadableError
  */
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { listProjects, VaultUnreadableError } from "./projectRegistry.js";
+import { listProjects, findProjectDirByName, VaultUnreadableError } from "./projectRegistry.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -397,6 +397,124 @@ describe("listProjects — VaultUnreadableError", () => {
       // Act / Assert
       await expect(
         listProjects({ vaultRoot: vaultWithoutProjects }),
+      ).rejects.toBeInstanceOf(VaultUnreadableError);
+    } finally {
+      await fs.rm(vaultWithoutProjects, { recursive: true, force: true });
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// findProjectDirByName — I-1 (path composed only from vaultRoot + readdir names)
+// ---------------------------------------------------------------------------
+
+describe("findProjectDirByName", () => {
+  it("should resolve to <vaultRoot>/projects/<dirname> when the frontmatter name matches", async () => {
+    // Arrange
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "sie_v2"));
+    await fs.writeFile(
+      path.join(tempVaultRoot, "projects", "sie_v2", "registry.md"),
+      _makeValidProjectMd({ name: "sie_v2" }),
+      "utf-8",
+    );
+
+    // Act
+    const result = await findProjectDirByName("sie_v2", { vaultRoot: tempVaultRoot });
+
+    // Assert
+    expect(result).toBe(path.join(tempVaultRoot, "projects", "sie_v2"));
+  });
+
+  it("should resolve using the DIRNAME even when it differs from the frontmatter name [I-1]", async () => {
+    // Arrange — dirname "some-slug" differs from the registered "name" field.
+    // The resolved path must still be composed from the dirname, never the
+    // frontmatter's own `path` field (which points at the project's OWN
+    // filesystem location, an unrelated string).
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "some-slug"));
+    await fs.writeFile(
+      path.join(tempVaultRoot, "projects", "some-slug", "registry.md"),
+      _makeValidProjectMd({ name: "guai-home-marketplace", filePath: "/completely/unrelated/path" }),
+      "utf-8",
+    );
+
+    // Act
+    const result = await findProjectDirByName("guai-home-marketplace", { vaultRoot: tempVaultRoot });
+
+    // Assert — vaultRoot + "projects" + the READDIR dirname, not the frontmatter path
+    expect(result).toBe(path.join(tempVaultRoot, "projects", "some-slug"));
+    expect(result).not.toBe("/completely/unrelated/path");
+  });
+
+  it("should return null when no directory's frontmatter name matches", async () => {
+    // Arrange
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "sie_v2"));
+    await fs.writeFile(
+      path.join(tempVaultRoot, "projects", "sie_v2", "registry.md"),
+      _makeValidProjectMd({ name: "sie_v2" }),
+      "utf-8",
+    );
+
+    // Act
+    const result = await findProjectDirByName("does-not-exist", { vaultRoot: tempVaultRoot });
+
+    // Assert
+    expect(result).toBeNull();
+  });
+
+  it("should return null (not throw) for a dir with no registry.md", async () => {
+    // Arrange
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "no-registry"));
+
+    // Act
+    const result = await findProjectDirByName("no-registry", { vaultRoot: tempVaultRoot });
+
+    // Assert
+    expect(result).toBeNull();
+  });
+
+  it("should keep the FIRST match and log a duplicate-name warning to stderr", async () => {
+    // Arrange — two directories whose registry.md both declare the same name
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "dup-a"));
+    await fs.writeFile(
+      path.join(tempVaultRoot, "projects", "dup-a", "registry.md"),
+      _makeValidProjectMd({ name: "dup-project" }),
+      "utf-8",
+    );
+    await fs.mkdir(path.join(tempVaultRoot, "projects", "dup-b"));
+    await fs.writeFile(
+      path.join(tempVaultRoot, "projects", "dup-b", "registry.md"),
+      _makeValidProjectMd({ name: "dup-project" }),
+      "utf-8",
+    );
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+
+    try {
+      // Act
+      const result = await findProjectDirByName("dup-project", { vaultRoot: tempVaultRoot });
+
+      // Assert — exactly one of the two candidate dirs won, never both/neither
+      expect([
+        path.join(tempVaultRoot, "projects", "dup-a"),
+        path.join(tempVaultRoot, "projects", "dup-b"),
+      ]).toContain(result);
+      expect(stderrSpy).toHaveBeenCalled();
+      const loggedDuplicate = stderrSpy.mock.calls.some((call) =>
+        String(call[0]).includes("duplicate name"),
+      );
+      expect(loggedDuplicate).toBe(true);
+    } finally {
+      stderrSpy.mockRestore();
+    }
+  });
+
+  it("should reject with VaultUnreadableError when projects/ is missing", async () => {
+    // Arrange
+    const vaultWithoutProjects = await _makeTempDir();
+
+    try {
+      // Act / Assert
+      await expect(
+        findProjectDirByName("anything", { vaultRoot: vaultWithoutProjects }),
       ).rejects.toBeInstanceOf(VaultUnreadableError);
     } finally {
       await fs.rm(vaultWithoutProjects, { recursive: true, force: true });
