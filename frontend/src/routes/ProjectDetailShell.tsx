@@ -3,26 +3,28 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ProjectDetail } from "@kuraka-control/contracts";
 import { fetchProjectDetail, NotFoundError } from "../api/projectDetail.js";
+import { fetchRegistryPathCheck } from "../api/projectRegistryPath.js";
 import { AppShell } from "../components/AppShell.js";
 import { GovernanceBadge } from "../components/GovernanceBadge.js";
 import { DriftBadge } from "../components/DriftBadge.js";
+import { RegistryPathBadge } from "../components/RegistryPathBadge.js";
 import { ConfigCard } from "../components/ConfigCard.js";
 import { LayerTabContent } from "../components/LayerTabContent.js";
 import { RetroTabContent } from "../components/RetroTabContent.js";
 import { TelemetryTabContent } from "../components/TelemetryTabContent.js";
+import { AgentsTabContent } from "../components/AgentsTabContent.js";
 
 // ── Tab definitions ───────────────────────────────────────────────────────────
 
-type ActiveTab = "config" | "layer" | "retro" | "telemetry";
+type ActiveTab = "config" | "layer" | "retro" | "telemetry" | "agents";
 
 const INTERACTIVE_TABS: Array<{ id: ActiveTab; label: string }> = [
   { id: "config", label: "Config" },
   { id: "layer", label: "Project Layer" },
   { id: "retro", label: "RETRO" },
   { id: "telemetry", label: "Telemetría" },
+  { id: "agents", label: "Agentes" },
 ];
-
-const INERT_TAB_LABELS = ["Agentes"] as const;
 
 // ── Inert action buttons (S7) ─────────────────────────────────────────────────
 
@@ -87,23 +89,6 @@ function TabsBar({ activeTab, onTabChange }: TabsBarProps) {
           </button>
         );
       })}
-
-      {INERT_TAB_LABELS.map((label) => (
-        <div
-          key={label}
-          className="text-sm font-medium"
-          style={{
-            padding: "8px 0",
-            marginRight: "26px",
-            color: "var(--text-3)",
-            borderBottom: "2px solid transparent",
-            cursor: "default",
-            opacity: 0.5,
-          }}
-        >
-          {label}
-        </div>
-      ))}
     </div>
   );
 }
@@ -117,6 +102,15 @@ interface DetailHeaderProps {
 }
 
 function DetailHeader({ project, activeTab, onTabChange }: DetailHeaderProps) {
+  // Own lazy query — evaluates registry-path drift independently of the
+  // Agentes tab's overrides query (SCHEMA-FROZEN §1 D3: the badge lives in
+  // the header, not inside the Agentes tab).
+  const { data: registryPath } = useQuery({
+    queryKey: ["registry-path", project.name],
+    queryFn: () => fetchRegistryPathCheck(project.name),
+    staleTime: Infinity,
+  });
+
   return (
     <div className="flex flex-col" style={{ gap: "22px" }}>
       {/* Breadcrumb */}
@@ -136,6 +130,7 @@ function DetailHeader({ project, activeTab, onTabChange }: DetailHeaderProps) {
           </h1>
           <GovernanceBadge governance={project.governance} />
           <DriftBadge drift={project.drift} />
+          {registryPath && <RegistryPathBadge check={registryPath} />}
         </div>
         <div className="flex items-center" style={{ gap: "10px" }}>
           <InertPill label="Re-mount" />
@@ -201,7 +196,10 @@ function ErrorPanel({ error }: { error: unknown }) {
  *                 unmounts/remounts this component, but the shared query
  *                 cache is served instead of refetching)
  *   "telemetry" → TelemetryTabContent (same shared, infinite-stale query)
- * Agentes tab remains inert.
+ *   "agents"    → AgentsTabContent (lazy; own ["project-overrides", name]
+ *                 query, staleTime: Infinity)
+ * DetailHeader runs its own lazy ["registry-path", name] query independently
+ * of the active tab (Story C / SCHEMA-FROZEN §1 D3).
  */
 export function ProjectDetailShell() {
   const { name } = useParams<{ name: string }>();
@@ -241,6 +239,9 @@ export function ProjectDetailShell() {
           )}
           {activeTab === "telemetry" && (
             <TelemetryTabContent name={data.name} />
+          )}
+          {activeTab === "agents" && (
+            <AgentsTabContent name={data.name} />
           )}
         </div>
       )}

@@ -14,6 +14,7 @@ import path from "node:path";
 import type { TriageDoc } from "@kuraka-control/contracts";
 import { parseTriageDoc } from "../domain/triage.js";
 import { VaultUnreadableError } from "./projectRegistry.js";
+import { readTextBounded } from "./boundedRead.js";
 
 export interface TriageReaderOptions {
   /** Absolute path to the vault root (injected so tests can use a temp dir). */
@@ -53,7 +54,7 @@ export async function listTriageDocs(
     const id = entry.name.replace(/\.md$/, "");
 
     try {
-      const content = await fs.readFile(filePath, "utf-8");
+      const content = await readTextBounded(filePath);
       const parsed = parseTriageDoc(content);
       results.push({ id, ...parsed });
     } catch (err) {

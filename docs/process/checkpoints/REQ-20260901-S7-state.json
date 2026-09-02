@@ -1,0 +1,108 @@
+{
+  "req": "REQ-20260901-S7-agentes-overrides",
+  "branch": "feat/integration-s1-s9",
+  "baseline_sha": "54e0e62",
+  "fase_3_9_preflight": {
+    "fecha": "2026-09-02",
+    "nota": "T7.1 — los SEIS gates medidos, uno por workspace, no solo la suite principal.",
+    "gates": {
+      "backend lint": {
+        "exit": 0
+      },
+      "backend typecheck": {
+        "exit": 0
+      },
+      "backend test": {
+        "exit": 0,
+        "tests": 656
+      },
+      "frontend lint": {
+        "exit": 0
+      },
+      "frontend typecheck": {
+        "exit": 0
+      },
+      "frontend test": {
+        "exit": 0,
+        "tests": 234
+      }
+    },
+    "baseline_red": [],
+    "baseline_red_verificado": "grep -in 'failed' sobre las dos salidas de test = 0 apariciones, con control positivo (el patron acierta en un fichero plantado). Un baseline_red vacio AFIRMADO sin control no probaria nada.",
+    "condicion": "--no-cache obligatorio en todo gate: node_modules es root-owned (PF-1, 5o ciclo abierto)."
+  },
+  "decisiones_usuario": {
+    "alcance": "Solo GOLD (overrides del vault) en S7. JADE (.append.md) va a S7b, desbloqueado por SEC-3.",
+    "sec3": "Entra como story propia B de este ciclo, no se aplaza de nuevo.",
+    "deriva_registry": "Se DETECTA y se MUESTRA (story C). La app nunca reescribe el registry.",
+    "defaults_aprobados": "umbral snapshot antiguo 14 dias; error tipado al exceder la cota, nunca truncado silencioso; Fase 5.5 acotada a B y C."
+  },
+  "pipeline": [
+    "1+2 (hecha)",
+    "3 (en curso)",
+    "4a",
+    "4b",
+    "5",
+    "5.5 (acotada B+C)",
+    "6.8",
+    "7"
+  ],
+  "omitidas": {
+    "2.5": "la matriz de tests la carga el freeze, como en S6"
+  },
+  "desvio_presupuesto_fase_3": {
+    "consumo": 173468,
+    "objetivo": "60-100K",
+    "ratio": 1.73,
+    "regla": "T0: >1.5x exige escribir la CAUSA en el checkpoint ANTES de la siguiente invocacion.",
+    "causa": "El freeze no solo decidio: EJECUTO. Corrio la maquina de comparacion sobre los 7 stores claude vivos (32 ficheros) en vez de razonarla, calibro 4 instrumentos en dos direcciones con salidas pegadas, y midio la ruta /cycles para probar el desborde de LOC. Ese trabajo produjo los DOS BLOCKER del ciclo, ambos reproducidos por el orquestador. La banda 60-100K ya contemplaba calibracion pero no una ejecucion del mecanismo sobre datos vivos.",
+    "accion": "NINGUN recorte de alcance. El gasto compro los dos BLOCKER; recortarlo habria comprado un freeze que se cae en Fase 4. Candidato a banda propia para Fase 3 cuando el freeze deba ejecutar el mecanismo, no solo especificarlo.",
+    "verificado_por_orquestador": "32/16/16/0 reproducido de forma independiente en Python: coincide EXACTO. routes/projects.ts=297 y /cycles=55 lineas exactas -> 407>400 confirmado. Grep del AC9: 141 hits con comentarios entre ellos, confirmado."
+  },
+  "desvio_presupuesto_fase_4a_A": {
+    "consumo": 243352,
+    "objetivo": "100-150K",
+    "ratio": 1.62,
+    "regla": "T0: >1.5x exige escribir la CAUSA antes de la siguiente invocacion.",
+    "causa": "86 tool uses, ratio 2.829 tok/tool-use = exploracion real, no contexto re-pegado. La story creo 5 ficheros nuevos con sus suites (38 tests), mas el helper withRegisteredProject exigido por E6. Ademas encontro DOS defectos del freeze que costaron verificacion: la aritmetica de §10 (declara 17, su propio desglose suma 19 y omite displayName/sortEntries, ambas firmas congeladas en §4.1) y el plan de LOC de §5.3 (previo <=200 para overridesReader, real 266).",
+    "accion": "Sin recorte. El sobrecoste incluye 38 tests y dos defectos del freeze detectados. §5.3 y §10 quedan como findings para Fase 5, no como incumplimiento del developer."
+  },
+  "mutacion_del_store": {
+    "observacion": "SEGUNDA mutacion medida en el mismo ciclo. Inicio: 16 proyectos con overrides / 117 ficheros. Ahora: 9 proyectos / 99 ficheros. guai-home-marketplace paso a CERO (su overrides/ existe pero vacio; last_overrides 2026-09-01).",
+    "causa": "kuraka-backup.py purga el subdir de una plataforma cuando ya nada diverge. Es comportamiento CORRECTO del framework, no un bug.",
+    "impacto_smoke": "guai-home-marketplace, el proyecto de referencia del usuario, mostrara ESTADO VACIO en la pestana Agentes. El smoke 6.8 debe usar sie-integraciones (12 entradas: 4 divergent + 8 no_baseline) o camisassis (64: 4 not_comparable + 60 no_baseline), y RE-MEDIR antes de abrir el navegador (freeze §13).",
+    "leccion": "projects/ esta gitignored, asi que no hay historia para reconstruir ninguno de los dos estados previos. Ninguna cifra viva del store puede entrar a un AC ni a un test."
+  },
+  "desvio_presupuesto_fase_4a_C": {
+    "consumo": 193787,
+    "objetivo": "80-120K",
+    "ratio": 1.61,
+    "regla": "T0: >1.5x -> causa escrita antes de la siguiente invocacion.",
+    "causa": "Tercera fase >1.5x del ciclo. 59 tool uses, ratio 3.284 tok/tool-use = exploracion real. La story creo 4 modulos con sus suites (31 tests) y CUATRO estados que exigian instancia viva distinta para probarse. El patron del ciclo es claro: la banda nominal por fase NO contempla que el agente EJECUTE contra datos vivos y CALIBRE sus instrumentos -- pero es justamente ese trabajo el que ha producido todos los hallazgos reales.",
+    "accion": "Sin recorte. Candidato para el RETRO: revisar las bandas por fase de kuraka-policies.md cuando la fase deba ejecutar contra el vault real, no solo escribir codigo. Tres de cuatro fases de implementacion pasaron 1.5x con disciplina T8 intacta -> el gap es del target."
+  },
+  "defectos_del_freeze_para_fase_7": {
+    "nota": "Correccion documental pendiente; NO se edita el freeze unilateralmente (su pie exige re-abrir Fase 3). Se entrega al final-auditor en Fase 7.",
+    "d1": "§10:524 declara 17 tests para domain/overrides.test.ts; su propio desglose suma 19 y el fichero entrega 23 incluyendo displayName y sortEntries, que SON firmas congeladas en §4.1. Mala aritmetica del plan, no deuda.",
+    "d2": "§5.3:357 preveia <=200 LOC para overridesReader; real 266. Cap duro 400 con holgura y todas las funciones <=44 vs cap 50. Mala calibracion del plan, no deuda.",
+    "d3": "§3:222 fija 'import { promises as fsp }' pero el modulo entrego 'import * as fsp', lo que CEGO el test del espia. Es la unica desviacion real del freeze en esta area, y se arregla en el fix-run."
+  },
+  "desvio_presupuesto_fase_7": {
+    "consumo": 174856,
+    "objetivo_declarado": "70-110K",
+    "ratio": 1.59,
+    "causa": "Gate §0 de parches previos + backup al vault + correccion del freeze (3 enmiendas con R-ESPEJO) + construccion y calibracion de un detector nuevo. Ninguno es redaccion de RETRO."
+  },
+  "correccion_al_orquestador_sobre_presupuesto": {
+    "mi_afirmacion": "8 de 9 runs fuera de banda; las bandas no contemplan ejecutar contra datos vivos.",
+    "veredicto": "PARCIALMENTE FALSA, refutada por el auditor y REPRODUCIDA por mi.",
+    "hecho": "Contra kuraka-policies.md (4a/4b = 100-200K por story M) las tres stories backend dan 0.95x / 1.22x / 0.97x y 4b 1.13x: EN BANDA o cerca. Yo pedi topes de 90-140K, 100-150K, 80-120K y 120-170K, TODOS por debajo del suelo de 200K de la politica. El 'desborde' lo fabrique yo al dimensionar por debajo del suelo.",
+    "outlier_real": "Fase 3 a 2.17x contra 50-80K. PERO aggregate-telemetry.py:42 tiene architect-reviewer en (100_000, 180_000) desde 2026-07-07 con el comentario 'empirical freeze (execute-the-mechanism) is worth the spend'. Contra ESA banda, 173.468 esta DENTRO (0.96x del techo).",
+    "hallazgo_real": "Las tres fuentes que CLAUDE.md:314 obliga a mantener sincronizadas (kuraka-policies.md, aggregate-telemetry.py BUDGETS, rules/17) llevan DESINCRONIZADAS desde 2026-07-07. No hubo crisis de presupuesto: hubo una fuente obsoleta y un orquestador dimensionando por debajo del suelo.",
+    "leccion": "Antes de declarar un desvio, leer la banda de la fuente autoritativa -- no la del prompt propio. Un target inventado convierte trabajo normal en anomalia y gasta la atencion del ciclo en un problema inexistente."
+  },
+  "detector_huerfanos": {
+    "resultado_real": "2 huerfanos CONFIRMADOS por el orquestador: backend/tests/ayllu-routes.test.ts y backend/src/repositories/boundedRead.test.ts, ambos target=fs.readFileSync neg=1 pos=0. El fix-run arreglo el espia ASINCRONO y dejo huerfano su gemelo SINCRONO.",
+    "defecto_del_detector_corregido_por_el_orquestador": "Sin argumentos devolvia 'clean' con exit 0 -- un detector de instrumentos ciegos que da verde cuando no mira nada. Yo mismo lo sufri: mi primera ejecucion sin argumentos dijo 'limpio'. Parcheado a exit 2 con INSTRUMENT-NO-TARGET, separado del exit 1 (veredicto real) por procedencia de exit code (rules/19). Calibrado en TRES direcciones: sin args -> 2, fichero limpio -> 0, fichero con huerfano -> 1."
+  }
+}

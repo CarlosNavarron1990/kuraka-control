@@ -14,7 +14,6 @@
  * RL-6: applyTriage contains NO spawn/exec/execFile/mount calls.
  * No gold content write: applyTriage NEVER writes to agents/ or calls writeFrameworkPatch.
  */
-import fs from "node:fs/promises";
 import path from "node:path";
 import type { TriageDoc, TriageRouting } from "@kuraka-control/contracts";
 import { parseTriageDoc, setFindingCell, setFrontmatterDecision } from "../domain/triage.js";
@@ -29,6 +28,7 @@ import {
   tokenReplayKey,
 } from "./confirmToken.js";
 import { env } from "../config/env.js";
+import { readTextBounded } from "../repositories/boundedRead.js";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -91,7 +91,7 @@ export interface ApplyInput {
 /** Read the raw card text; return null on ENOENT, rethrow anything else. */
 async function readCard(cardPath: string): Promise<string | null> {
   try {
-    return await fs.readFile(cardPath, "utf-8");
+    return await readTextBounded(cardPath);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") {
       return null;
@@ -106,7 +106,7 @@ async function readCard(cardPath: string): Promise<string | null> {
  */
 async function reReadCard(vaultRoot: string, id: string): Promise<TriageDoc> {
   const cardPath = path.join(vaultRoot, TRIAGE_RECORD_DIR, `${id}.md`);
-  const written = await fs.readFile(cardPath, "utf-8");
+  const written = await readTextBounded(cardPath);
   return { id, ...parseTriageDoc(written) };
 }
 

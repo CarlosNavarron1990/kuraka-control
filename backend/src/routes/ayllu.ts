@@ -14,6 +14,7 @@ import {
   NotFoundError,
   readDoc,
 } from "../repositories/aylluRepository.js";
+import { FileTooLargeError } from "../repositories/boundedRead.js";
 
 // AC 19 — defense-in-depth duplicate of readDoc's own steps 1-2; the SAME
 // exported constant, never a locally re-declared regex.
@@ -66,6 +67,18 @@ export function createAylluRouter({ vaultRoot }: { vaultRoot: string }): Router 
       }
       if (err instanceof NotFoundError) {
         res.status(404).json({ error: { code: ERROR_CODE.NOT_FOUND, message: err.message } });
+        return;
+      }
+      // AC5/E-7 — must be checked BEFORE the catch-all below; `detail` carries
+      // only size_bytes/max_bytes, never the absolute server path (SEC5, I-B5).
+      if (err instanceof FileTooLargeError) {
+        res.status(500).json({
+          error: {
+            code: ERROR_CODE.FILE_TOO_LARGE,
+            message: "file exceeds the size limit",
+            detail: { size_bytes: err.size_bytes, max_bytes: err.max_bytes },
+          },
+        });
         return;
       }
       res.status(500).json({

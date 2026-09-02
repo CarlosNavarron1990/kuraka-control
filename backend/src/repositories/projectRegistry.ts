@@ -11,6 +11,7 @@ import path from "node:path";
 import matter from "gray-matter";
 import { parseProjectFrontmatter } from "../domain/project.js";
 import type { ProjectSummary } from "@kuraka-control/contracts";
+import { readTextBounded } from "./boundedRead.js";
 
 /** Typed error thrown when the vault projects directory is missing or unreadable. */
 export class VaultUnreadableError extends Error {
@@ -62,7 +63,7 @@ export async function listProjects(
   for (const entry of projectDirs) {
     const filePath = path.join(projectsDir, entry.name, "registry.md");
     try {
-      const content = await fs.readFile(filePath, "utf-8");
+      const content = await readTextBounded(filePath);
       const parsed = matter(content);
       const summary = parseProjectFrontmatter(parsed.data);
       if (summary === null) {
@@ -135,7 +136,7 @@ export async function findProjectDirByName(
     const filePath = path.join(projectsDir, entry.name, "registry.md");
     let summary: ProjectSummary | null;
     try {
-      const content = await fs.readFile(filePath, "utf-8");
+      const content = await readTextBounded(filePath);
       summary = parseProjectFrontmatter(matter(content).data);
     } catch {
       // Missing/unreadable registry.md — skip (listProjects already logs this class).

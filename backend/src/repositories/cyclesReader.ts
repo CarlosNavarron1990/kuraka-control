@@ -23,6 +23,7 @@ import type { Dirent } from "node:fs";
 import path from "node:path";
 import yaml from "yaml";
 import type { RawCycleBundle } from "../domain/cycles.js";
+import { readTextBounded } from "./boundedRead.js";
 
 export type { RawCycleBundle };
 
@@ -65,7 +66,7 @@ export async function readRawCycles(projectDir: string): Promise<RawCycleBundle[
  *  all three collapse identically; `curateMeta` treats null as all-defaults. */
 async function _readMetaRaw(cycleDir: string): Promise<unknown> {
   try {
-    const content = await fs.readFile(path.join(cycleDir, "meta.yaml"), "utf-8");
+    const content = await readTextBounded(path.join(cycleDir, "meta.yaml"));
     // Default yaml schema (no customTags): a bare date like 2026-07-30 stays a
     // string (verified 187/187 in the freeze's probe) — NEVER enable timestamps.
     return yaml.parse(content);
@@ -82,7 +83,7 @@ async function _readFirstRetro(cycleDir: string): Promise<string | null> {
   );
   if (name === null) return null;
   try {
-    return await fs.readFile(path.join(cycleDir, name), "utf-8");
+    return await readTextBounded(path.join(cycleDir, name));
   } catch {
     return null;
   }
@@ -94,7 +95,7 @@ async function _readFirstTelemetryRaw(cycleDir: string): Promise<unknown> {
   const name = await _firstMatchingFile(cycleDir, (n) => n.endsWith("-telemetry.json"));
   if (name === null) return null;
   try {
-    const content = await fs.readFile(path.join(cycleDir, name), "utf-8");
+    const content = await readTextBounded(path.join(cycleDir, name));
     return JSON.parse(content);
   } catch {
     return null;

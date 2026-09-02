@@ -67,3 +67,28 @@ S9B defects 1-3 (fitScale 0.13 on a 4804px layout; an empty grid column with a
 backdrop 288px wider than its content; a transient 0.646 scale latched where
 0.447 was correct) — the suite was green in every case
 (SMOKE-REQ-20260825-S9B.md section 4).
+
+## EC-T — a negative spy assertion needs a positive twin on the SAME target (Phase 4/6 author · Phase 5 review)
+
+`expect(spy).not.toHaveBeenCalled()` proves nothing on its own: it also passes
+when the spy is bound to an object the module under test never touches. S7
+(REQ-20260901-S7, Fase 5 F#2): `boundedRead.ts` imported `* as fsp`, its test
+spied on the DEFAULT export — different objects, the spy never saw a call, and
+the central SEC-3 invariant ("throw BEFORE readFile") was green with ANY
+implementation. Reproduced at 0 tokens: `import * as ns from "node:fs"` keeps
+the original `readFileSync` after `fs.readFileSync = spy` (node, S7 Phase 7).
+
+**Rule (mechanical):** for every `vi.spyOn(obj, "method")` that is asserted with
+`not.toHaveBeenCalled*`, the same file carries at least one
+`expect(<spy on obj.method>).toHaveBeenCalled*()` on a path that MUST call it.
+The twin is the calibration: it is the only assertion that fails when the
+binding drifts (S7 re-calibration: binding broken → exactly 1 test red, the
+twin; the negative stayed green).
+
+**Instrument:** `python3 .claude/project/scripts/orphan-negatives.py <test files>`
+— exit 1 lists every `ORPHAN <file> target=<obj.method>`. Calibrated 2026-09-02:
+planted (twin removed from `boundedRead.test.ts`) → 2 ORPHAN hits; clean S7 tree
+→ 2 REAL orphans still open (`boundedRead.test.ts` `fs.readFileSync` sync path,
+`backend/tests/ayllu-routes.test.ts:168`), registered as FU-S7-3 for S7b.
+Run it over the diff's test files at Phase 5 (`review-checks` §13) and before
+any Phase 4/6 green; an orphan is an IMPORTANT finding, not a note.

@@ -12,11 +12,12 @@
  *   at the service level too)
  * - first-in-readdir-order selection for RETRO-*.md / *-telemetry.json
  */
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { readRawCycles } from "./cyclesReader.js";
+import { MAX_READ_BYTES } from "./boundedRead.js";
 
 let tempProjectDir: string;
 
@@ -172,6 +173,35 @@ describe("readRawCycles — per-cycle degradation", () => {
     expect(byReq["REQ-a"]?.metaRaw).toEqual({ verdict: "ok-a" });
     expect(byReq["REQ-corrupt"]?.metaRaw).toBeNull();
     expect(byReq["REQ-b"]?.metaRaw).toEqual({ verdict: "ok-b" });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Bounded read — SEC-3 (REQ-20260901-S7-B AC6)
+// ---------------------------------------------------------------------------
+
+describe("readRawCycles — RETRO exceeding MAX_READ_BYTES", () => {
+  it("should degrade retro to null, write stderr, and leave the rest of the cycle intact", async () => {
+    // Arrange
+    await _makeCycleDir("REQ-huge-retro", {
+      "meta.yaml": "verdict: ok\n",
+      "RETRO-REQ-huge-retro.md": "x".repeat(MAX_READ_BYTES + 1),
+      "REQ-huge-retro-telemetry.json": JSON.stringify({ runs: [] }),
+    });
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+
+    // Act
+    const result = await readRawCycles(tempProjectDir);
+
+    // Assert
+    expect(result).toHaveLength(1);
+    expect(result[0]?.req).toBe("REQ-huge-retro");
+    expect(result[0]?.retro).toBeNull();
+    expect(result[0]?.metaRaw).toEqual({ verdict: "ok" });
+    expect(result[0]?.telemetryRaw).toEqual({ runs: [] });
+    expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining("[boundedRead] too large"));
+
+    stderrSpy.mockRestore();
   });
 });
 

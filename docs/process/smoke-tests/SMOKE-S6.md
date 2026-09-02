@@ -18,9 +18,15 @@ Declarada en el cuerpo en `backend/src/routes/projects.ts:242`, montada bajo
 
 ## Trampa encontrada ANTES del smoke: servidor rancio
 
-El backend que estaba corriendo (pid 33000) **no estaba en modo watch**: se lanzo
-antes de que existiera la ruta de 4a y devolvia `HTTP 404` con el HTML por defecto
-de Express. De haber ido directo al navegador, los tabs habrian salido vacios y el
+El backend que estaba corriendo (pid 33000) devolvia `HTTP 404` con el HTML por
+defecto de Express para una ruta que SI existia en el codigo.
+
+**Correccion (S7):** en su momento atribui la causa a "no estaba en modo watch".
+Esa causa NO estaba verificada y probablemente es falsa: `backend/package.json:8`
+declara `"dev": "tsx watch src/index.ts"`. El `ps` en que me base solo mostraba el
+proceso HIJO (el que ejecuta `index.ts`), no el padre vigilante — lo mas plausible
+es que el watcher padre hubiera muerto dejando al hijo huerfano. El HECHO observable
+(404 en ruta existente) se mantiene; la causa queda como no determinada. De haber ido directo al navegador, los tabs habrian salido vacios y el
 defecto perseguido habria sido inexistente.
 
 **Leccion:** antes de un smoke, verificar que el proceso vivo sirve el codigo

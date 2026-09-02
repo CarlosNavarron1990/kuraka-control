@@ -345,8 +345,15 @@ export const ERROR_CODE = {
   NOT_FOUND: "NOT_FOUND",
   BAD_REQUEST: "BAD_REQUEST",
   VAULT_UNREADABLE: "VAULT_UNREADABLE",
+  FILE_TOO_LARGE: "FILE_TOO_LARGE",
 } as const;
 export type ErrorCode = (typeof ERROR_CODE)[keyof typeof ERROR_CODE];
 
 // ---- S6: Archived cycles (RETRO + Telemetría tabs) ------------------------------
 export * from "./cycles.js";
+
+// ---- S7-A: Project overrides (tab Agentes) ---------------------------------------
+export * from "./overrides.js";
+
+// ---- S7-C: Registry-path drift (header badge) -------------------------------------
+export * from "./registryPath.js";

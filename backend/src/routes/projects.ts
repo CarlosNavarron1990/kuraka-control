@@ -1,8 +1,10 @@
 /**
  * Route — project routes (mounted under /api in index.ts).
  *
- * GET /projects         → 200 ProjectListResponse | 500 ApiError(VAULT_UNREADABLE)
- * GET /projects/:name   → 200 ProjectDetail      | 404 ApiError(NOT_FOUND)
+ * GET /projects            → 200 ProjectListResponse | 500 ApiError(VAULT_UNREADABLE)
+ * GET /projects/:name      → 200 ProjectDetail      | 404 ApiError(NOT_FOUND)
+ * GET /projects/:name/overrides → 200 ProjectOverridesResponse | 404 | 500
+ * GET /projects/:name/registry-path → 200 RegistryPathCheck | 404 | 500
  *
  * `createProjectsRouter` accepts an optional vaultRoot so that createApp()
  * can inject a test-specific vault path without mutating process.env.
@@ -13,6 +15,8 @@ import { getProjectList } from "../services/projectList.js";
 import { getProjectDetail } from "../services/projectDetail.js";
 import { getLayerTree, getLayerFile } from "../services/projectLayer.js";
 import { getProjectCycles } from "../services/projectCycles.js";
+import { getProjectOverrides } from "../services/projectOverrides.js";
+import { getRegistryPathCheck } from "../services/projectRegistryPath.js";
 import { VaultUnreadableError } from "../repositories/projectRegistry.js";
 
 /** Error code constants — never magic strings. */
@@ -23,6 +27,61 @@ const ERROR_CODE_BAD_REQUEST = "BAD_REQUEST" as const;
 
 export interface ProjectsRouterOptions {
   vaultRoot?: string;
+}
+
+/**
+ * Shared handler body for the `:name`-scoped GET routes below (ENMIENDA-5,
+ * SCHEMA-FROZEN-REQ-20260901-S7.md §5.3): the same blank/`/`/`\` guard as the
+ * inline checks above, the same `"NOT_FOUND"` sentinel → 404 mapping, and the
+ * same `VaultUnreadableError` → 500 mapping — unexpected errors rethrow so
+ * Express's default handler logs them. Callers pass a `load` closure that
+ * already captures its own vaultRoot/name; this helper never touches fs.
+ */
+async function withRegisteredProject<T>(
+  name: string,
+  res: Response,
+  load: () => Promise<T | "NOT_FOUND">,
+): Promise<void> {
+  if (!name || name.trim() === "" || name.includes("/") || name.includes("\\")) {
+    res.status(404).json({
+      error: {
+        code: ERROR_CODE_NOT_FOUND,
+        message: `Project '${name}' is not registered in the vault`,
+        detail: { name },
+      },
+    });
+    return;
+  }
+
+  try {
+    const result = await load();
+
+    if (result === "NOT_FOUND") {
+      res.status(404).json({
+        error: {
+          code: ERROR_CODE_NOT_FOUND,
+          message: `Project '${name}' is not registered in the vault`,
+          detail: { name },
+        },
+      });
+      return;
+    }
+
+    res.json(result);
+  } catch (err) {
+    if (err instanceof VaultUnreadableError) {
+      res.status(500).json({
+        error: {
+          code: ERROR_CODE_VAULT_UNREADABLE,
+          message: "Cannot read the Kuraka vault",
+          detail: { path: err.vaultPath },
+        },
+      });
+      return;
+    }
+    // Unexpected error — re-throw so Express default handler logs it
+    throw err;
+  }
 }
 
 export function createProjectsRouter(options: ProjectsRouterOptions = {}): Router {
@@ -288,6 +347,28 @@ export function createProjectsRouter(options: ProjectsRouterOptions = {}): Route
       }
       throw err;
     }
+  });
+
+  // ── GET /projects/:name/overrides ───────────────────────────────────────────
+  // Returns ProjectOverridesResponse (200) or NOT_FOUND (404) or VAULT_UNREADABLE (500).
+  // An absent/empty overrides/ degrades to { platforms: [], empty: true } (200),
+  // never a 404, for a registered project (AC8).
+  router.get("/projects/:name/overrides", async (req: Request, res: Response) => {
+    const name = req.params.name ?? "";
+    await withRegisteredProject(name, res, () =>
+      getProjectOverrides(name, { vaultRoot: options.vaultRoot }),
+    );
+  });
+
+  // ── GET /projects/:name/registry-path ───────────────────────────────────────
+  // Returns RegistryPathCheck (200) or NOT_FOUND (404) or VAULT_UNREADABLE (500).
+  // Detects drift between the registry's `path:` and the real filesystem/git
+  // branch state (Story C). Read-only — never rewrites the registry (I-C1).
+  router.get("/projects/:name/registry-path", async (req: Request, res: Response) => {
+    const name = req.params.name ?? "";
+    await withRegisteredProject(name, res, () =>
+      getRegistryPathCheck(name, { vaultRoot: options.vaultRoot }),
+    );
   });
 
   return router;

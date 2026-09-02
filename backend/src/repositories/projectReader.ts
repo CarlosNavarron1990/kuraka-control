@@ -12,12 +12,12 @@
  * Security (SCHEMA-FROZEN-S2.md §4): projectPath comes from the registry's `path` field
  * (trusted source). The request-level `:name` param is NEVER interpolated into a fs path.
  */
-import fs from "node:fs/promises";
 import path from "node:path";
 import yaml from "yaml";
 import { listProjects } from "./projectRegistry.js";
 import type { ProjectConfig, ProjectSummary } from "@kuraka-control/contracts";
 import { curateProjectConfig } from "../domain/projectConfig.js";
+import { readTextBounded } from "./boundedRead.js";
 
 /** Anchored regex to extract DEFAULT_VERSION from kuraka-init.py (FROZEN). */
 const DEFAULT_VERSION_RE = /^DEFAULT_VERSION\s*=\s*["']([^"']+)["']/m;
@@ -46,7 +46,7 @@ export async function findProjectByName(
 export async function readLockVersion(projectPath: string): Promise<string | null> {
   const lockPath = path.join(projectPath, "kuraka.lock");
   try {
-    const content = await fs.readFile(lockPath, "utf-8");
+    const content = await readTextBounded(lockPath);
     const parsed = yaml.parse(content) as unknown;
     if (
       parsed === null ||
@@ -81,7 +81,7 @@ export async function readLockVersion(projectPath: string): Promise<string | nul
 export async function readProjectConfig(projectPath: string): Promise<ProjectConfig | null> {
   const configPath = path.join(projectPath, "kuraka.config.yaml");
   try {
-    const content = await fs.readFile(configPath, "utf-8");
+    const content = await readTextBounded(configPath);
     const parsed = yaml.parse(content) as unknown;
     if (
       parsed === null ||
@@ -105,7 +105,7 @@ export async function readProjectConfig(projectPath: string): Promise<ProjectCon
 export async function readVaultVersion(vaultRoot: string): Promise<string | null> {
   const initPyPath = path.join(vaultRoot, "kuraka-init.py");
   try {
-    const content = await fs.readFile(initPyPath, "utf-8");
+    const content = await readTextBounded(initPyPath);
     const match = DEFAULT_VERSION_RE.exec(content);
     if (match === null) {
       process.stderr.write("[projectReader] readVaultVersion: DEFAULT_VERSION not found in kuraka-init.py\n");

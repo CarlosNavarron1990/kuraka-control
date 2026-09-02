@@ -87,3 +87,30 @@ coverage numbers. Evidence: S6 `telemetryStats.ts` `phaseSortKey` sent every
 non-numeric label to `Infinity`, so `4a`/`4b` rendered after `6.8`; 233 tests
 were green because no fixture mixed the classes (S6-SMOKE-1 — caught only by
 the Phase 6.8 browser smoke).
+
+## 13) Negative spy assertions: run the orphan detector, do not argue it
+
+For every test file in the diff, run
+`python3 .claude/project/scripts/orphan-negatives.py <files>` and paste the
+output. Any `ORPHAN` line is an IMPORTANT finding: a `not.toHaveBeenCalled*`
+on a spied module target with no positive `toHaveBeenCalled*` twin on the same
+target cannot fail when the spy binding is wrong (S7 F#2: `import * as fsp`
+vs default import — the SEC-3 "never reads an oversized file" test passed
+with any implementation). When the twin is missing, ALSO check the import
+form of the spied module in the test against the module under test
+(`grep -n "from \"node:fs" <src> <test>`): default vs namespace vs named are
+different objects. Evidence: `conventions/test-evidence-chain.md` EC-T.
+
+## 14) A mitigation creates an error path — review that path as new surface
+
+When the diff adds or changes a thrown error (a new `Error` subclass, a new
+`throw`, a new `message` template), (a) grep the message templates for path
+or filesystem variables (`grep -nE 'Error\(`|message.*\$\{(abs|full|path|dir|file)' <files>`)
+and (b) grep every route that can catch it for `err.message`/`error.message`
+echoed into the response body (`grep -rn 'message: err\|\.message' backend/src/routes/`).
+A path in the message + a catch-all that echoes it = the mitigation leaked
+what it was protecting. S7 (Fase 5.5 F#1): SEC-3's `FileTooLargeError`
+carried `absPath` in its message and `/ayllu/map` echoed `err.message` into
+the 500 — before the story an oversized file was simply read; after it the
+vault's absolute path travelled to the client. Structural fix: the message
+never carries the path (stderr does), so no per-route branch is needed.

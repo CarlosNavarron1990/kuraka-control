@@ -210,3 +210,8 @@ cross-cycle patterns (and the standing open follow-ups) in
 `docs/process/RECURRING-ISSUES.md`.
 
 @.claude/rules/19-evidence.md
+
+<!-- kuraka:managed:begin -->
+<!-- Managed by kuraka-mount — do not edit inside the markers. -->
+@.claude/rules/19-evidence.md
+<!-- kuraka:managed:end -->

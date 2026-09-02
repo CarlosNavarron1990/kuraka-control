@@ -46,6 +46,18 @@ Mechanical checks (each maps to an incident above):
    union tree.
 4. **Output-format assumption** → verify the format before trusting the
    pattern (`merge-tree` legacy prefixes markers with `+`).
+5. **Token-forbidding grep** (a CAL that fires on a NAME: `readFile`,
+   `highWaterMark`, `slice(`) → the CAL pair has THREE runs, not two:
+   planted CALL hits · planted COMMENT/docstring containing the token does
+   NOT hit · clean tree quiet. Achieve it by anchoring to call syntax
+   (`\breadFile\(`) or by filtering comment lines
+   (`| grep -vE '^\s*(//|\*|/\*)'`). The author re-runs the CAL AFTER
+   writing docstrings, before reporting green. Third occurrence of the
+   author's own comment tripping the author's own instrument in S7 alone:
+   `highWaterMark` in `boundedRead.ts`'s docstring (CAL-3), `readFile` in
+   `registryPathProbe.ts`'s (CAL-4), the stale comment `aylluRepository.ts:4-5`
+   — all three caught only by re-executing the grep instead of assuming
+   green. Three occurrences = mechanism, not a warning (LL-001 comment trap).
 
 A verdict line without its CAL pair is not evidence. In a freeze or a review
 report, a grep AC shipped without both runs pasted is a **finding** — the
@@ -77,3 +89,13 @@ Rules, mechanical:
    source (ENMIENDA-4's two-stage shape: literals → assertion-line filter) —
    a point-in-time literal in a freeze starts decaying the moment live data
    changes.
+
+**Digest figures are live-data literals too (REQ-20260901-S7).** A number the
+orchestrator measured for the T1 digest is a claim of the orchestrator
+(reenvío = afirmación): it carries its command + timestamp, and the store it
+came from MUTATES during the cycle (`kuraka-backup.py` clears a platform's
+`overrides/` when nothing diverges; `projects/` is gitignored, so no prior
+state can be reconstructed). S7 digest: `skills 104` (real 86), `petsuite
+bi-platform` (real mono) — the po-analyst re-measured, which is the exact
+spend T1 exists to avoid. Rule: only STRUCTURAL facts enter a digest as
+givens; every live count enters as `[MEDIDO <cmd> <ts> — re-medir al usar]`.

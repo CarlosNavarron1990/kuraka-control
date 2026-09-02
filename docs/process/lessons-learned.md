@@ -280,6 +280,60 @@ inline (ahorra tokens en cada invocación).
   mezcladas en un mismo input (numéricas + sufijadas + híbridas). Fixture monoclase
   = finding de review. Ver `review-checks/code-reviewer.md` §12.
 
+## LL-018 — Una aserción negativa sobre un espía exige un gemelo positivo sobre el MISMO objetivo
+
+- **REQ origen**: REQ-20260901-S7-agentes-overrides
+- **Síntoma**: `boundedRead.ts` importaba `* as fsp` (namespace) y su test
+  espiaba sobre el default import: objetos distintos, el espía jamás vio las
+  llamadas y `expect(spy).not.toHaveBeenCalled()` —el invariante central de
+  SEC-3— pasaba con CUALQUIER implementación. Lo encontró el `code-reviewer`
+  construyendo un control positivo bajo vitest ("expected 1 call, got 0").
+- **Causa raíz**: la aserción negativa no puede distinguir "no se llamó" de "el
+  espía no ve las llamadas". Solo el gemelo positivo (`toHaveBeenCalledTimes(1)`
+  sobre un camino que DEBE llamar) falla cuando el binding es otro. Calibración
+  reproducida: binding roto → exactamente 1 test rojo, el gemelo; el negativo
+  siguió verde.
+- **Regla que aplica**: todo `vi.spyOn(obj, "m")` asertado con `not.toHaveBeenCalled*`
+  lleva en el mismo fichero un `toHaveBeenCalled*` sobre el mismo `obj.m`.
+  Instrumento: `.claude/project/scripts/orphan-negatives.py` (exit 1 por huérfano;
+  hoy 2 huérfanos reales abiertos → FU-S7-3). Ver `test-evidence-chain.md` EC-T,
+  `review-checks/code-reviewer.md` §13.
+
+---
+
+## LL-019 — Una mitigación crea un camino de error, y ese camino es superficie nueva
+
+- **REQ origen**: REQ-20260901-S7-agentes-overrides
+- **Síntoma**: la story de SEGURIDAD (SEC-3, cota de lectura) metió `absPath`
+  en el `message` de `FileTooLargeError`; `/ayllu/map` echoa `err.message` en el
+  500 → la ruta absoluta del vault viajó al cliente. Antes de la story, un
+  fichero sobredimensionado simplemente se leía. Lo cazó Fase 5.5 — la fase que
+  el orquestador había omitido con la premisa "SEC-3 REDUCE la superficie".
+- **Causa raíz**: la mitigación se revisó por lo que impide (leer de más), no por
+  lo que añade (un error con contenido nuevo que atraviesa catch-alls existentes).
+- **Regla que aplica**: (1) 5.5 no se omite en un ciclo que añade o cambia un
+  `throw`/`Error` — el criterio de omisión es "¿añade un camino de error?", no
+  "¿reduce la superficie?"; (2) el review greppea plantillas de mensaje por
+  variables de ruta y rutas que echoan `err.message` (`review-checks` §14);
+  (3) el arreglo es estructural: el mensaje nunca lleva la ruta (stderr sí).
+
+---
+
+## LL-020 — Un claim absoluto del orquestador se greppea contra la telemetría, no se recuerda
+
+- **REQ origen**: REQ-20260901-S7-agentes-overrides
+- **Síntoma**: el prompt de 5.5 afirmó que Story C era "el ÚNICO punto que lee
+  fuera del vault". Falso (`projectReader.ts:47-49`, desde S2). El po-analyst lo
+  había dicho en Fase 1+2 (N5) y el orquestador lo había registrado en
+  telemetría — y repitió el absoluto igual. Reenvío = afirmación, cometido
+  sobre algo ya corregido.
+- **Causa raíz**: la corrección vivía en un JSON que nadie relee al redactar el
+  prompt siguiente; la memoria de trabajo del orquestador no es un ledger.
+- **Regla que aplica**: antes de cada prompt desde Fase 3, grep de palabras
+  absolutas sobre el borrador (cada hit lleva `[VERIFICADO cmd]` o
+  `[SIN VERIFICAR]`) y relectura de `hallazgo|correccion` en la telemetría del
+  ciclo. Ver `conventions/orchestrator-prompt-claims.md`.
+
 ---
 
 ## Formato para nuevas lecciones

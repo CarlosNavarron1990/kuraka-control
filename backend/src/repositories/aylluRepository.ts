@@ -1,8 +1,12 @@
 /**
  * Ayllu repository — the ONLY file in this feature that touches `fs`
- * (freeze section 4). `node:fs` is imported as a namespace/default object
- * (F-2, PINNED): a named import (`import { readFileSync }`) would make
- * `vi.spyOn(fs, "readFileSync")` silently fail to intercept in tests.
+ * (freeze section 4), for everything except the actual file READ, which
+ * goes through `readTextBoundedSync` (SEC-3, `boundedRead.ts`). `node:fs`
+ * is imported as a namespace/default object here too (F-2, PINNED,
+ * `boundedRead.ts:23`): a named import (`import { readFileSync }`) would
+ * make `vi.spyOn(fs, "readFileSync")` silently fail to intercept in tests —
+ * this file's own `fs` calls (`statSync`/`readdirSync`/`realpathSync`/
+ * `lstatSync`) follow the same default-import convention for consistency.
  *
  * Every export takes `vaultRoot: string` explicitly — no function here
  * reads `process.env`/`env.vaultRoot` (AC 1, D5).
@@ -10,6 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { AGENT_KEY_PATTERN, AylluDocKind } from "@kuraka-control/contracts";
+import { readTextBoundedSync } from "./boundedRead.js";
 
 /** Vault subdirectory per doc kind — the single source for this mapping (AC 15.3). */
 export const DOC_KIND_DIRS: Record<AylluDocKind, string> = {
@@ -65,7 +70,7 @@ function listMdIds(dir: string): string[] {
 }
 
 function readRawFile(filePath: string): string {
-  return fs.readFileSync(filePath, "utf-8");
+  return readTextBoundedSync(filePath);
 }
 
 export function listAgentIds(vaultRoot: string): string[] {
@@ -91,7 +96,7 @@ export function readCommandRaw(vaultRoot: string, id: string): string {
 /** `suite` = trimmed `SUITE-VERSION` content; `""` if missing/unreadable (freeze 2.1). */
 export function readSuiteVersion(vaultRoot: string): string {
   try {
-    return fs.readFileSync(path.join(vaultRoot, "SUITE-VERSION"), "utf-8").trim();
+    return readTextBoundedSync(path.join(vaultRoot, "SUITE-VERSION")).trim();
   } catch {
     return "";
   }
@@ -155,5 +160,5 @@ export function readDoc(vaultRoot: string, kind: AylluDocKind, id: string): stri
   }
 
   // Step 7 — only now read.
-  return fs.readFileSync(candidate, "utf-8");
+  return readTextBoundedSync(candidate);
 }

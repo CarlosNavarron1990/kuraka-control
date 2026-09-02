@@ -26,11 +26,12 @@
 import path from "node:path";
 import { promises as fs } from "node:fs";
 import type { LayerNodeShape, LayerFileResponse } from "@kuraka-control/contracts";
+import { MAX_READ_BYTES, readBufferBounded } from "./boundedRead.js";
 
 // ── Module-level named constants (FROZEN — no magic numbers) ──────────────────
 
 /** Maximum file size for content preview (1 MiB). Larger files return too_large:true. */
-export const LAYER_FILE_MAX_BYTES = 1_048_576;
+export const LAYER_FILE_MAX_BYTES = MAX_READ_BYTES;
 
 /** Byte prefix scanned for NUL (0x00) to detect binary files. */
 export const BINARY_SAMPLE_BYTES = 8192;
@@ -367,7 +368,7 @@ export async function readLayerFile(
     };
   }
 
-  const buf = await fs.readFile(realTarget); // safe: size already within cap
+  const buf = await readBufferBounded(realTarget); // safe: size already within cap (D2: a race propagates, no new try/catch)
   const sample = buf.subarray(0, BINARY_SAMPLE_BYTES);
   if (sample.includes(0x00)) {
     return {

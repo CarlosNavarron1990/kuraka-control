@@ -14,6 +14,7 @@ import express from "express";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AylluMap, ERROR_CODE } from "@kuraka-control/contracts";
 import { createAylluRouter } from "../src/routes/ayllu.js";
+import { MAX_READ_BYTES } from "../src/repositories/boundedRead.js";
 
 const STATIC_FIXTURE_ROOT = path.join(import.meta.dirname, "fixtures", "vault");
 
@@ -215,6 +216,51 @@ describe("error -> HTTP status table, representative subset over HTTP (S2.41)", 
 
     expect(res.status).toBe(expectedStatus);
     expect(res.body.error?.code).toBe(expectedCode);
+  });
+});
+
+describe("GET /api/ayllu/doc/:kind/:id — FILE_TOO_LARGE (REQ-20260901-S7-B AC5)", () => {
+  let vaultRoot: string;
+  let baseUrl: string;
+  let close: () => Promise<void>;
+
+  beforeAll(async () => {
+    vaultRoot = mkVault();
+    fs.mkdirSync(path.join(vaultRoot, "agents"), { recursive: true });
+    fs.writeFileSync(
+      path.join(vaultRoot, "agents", "huge-agent.md"),
+      Buffer.alloc(MAX_READ_BYTES + 1, "a"),
+    );
+    writeMd(vaultRoot, "agents", "normal-agent", "---\nname: normal-agent\ndescription: x\nmodel: sonnet\nskills: []\n---\n\nbody\n");
+    const started = await startApp(vaultRoot);
+    baseUrl = started.baseUrl;
+    close = started.close;
+  });
+
+  afterAll(async () => {
+    await close();
+    fs.rmSync(vaultRoot, { recursive: true, force: true });
+  });
+
+  it("doc exceeding the cap -> 500 FILE_TOO_LARGE, detail has only size_bytes/max_bytes (SEC5, I-B5)", async () => {
+    const res = await fetch(`${baseUrl}/api/ayllu/doc/agent/huge-agent`);
+
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body.error.code).toBe(ERROR_CODE.FILE_TOO_LARGE);
+    expect(body.error.detail).toEqual({
+      size_bytes: MAX_READ_BYTES + 1,
+      max_bytes: MAX_READ_BYTES,
+    });
+    expect(JSON.stringify(body)).not.toContain(vaultRoot);
+  });
+
+  it("a normal-size doc in the SAME vault still returns 200 (contract unchanged)", async () => {
+    const res = await fetch(`${baseUrl}/api/ayllu/doc/agent/normal-agent`);
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toMatchObject({ kind: "agent", id: "normal-agent" });
   });
 });
 

@@ -10,6 +10,7 @@ lesson gets an `LL-NNN-<slug>.md` file and a row here.
 | [LL-003](LL-003-derived-artifact-requirement-loss.md) | 2026-08-28 | Derived artifact loses source requirements — derivation coverage table mandatory | RETRO-REQ-20260825-S9B | HIGH |
 | [LL-004](LL-004-structural-precedence.md) | 2026-08-28 | Structural precedence — signatures that cannot receive the wrong input (positive pattern) | RETRO-REQ-20260825-S9B | PATTERN |
 | [LL-005](LL-005-nominal-included-row.md) | 2026-08-30 | Nominal INCLUIDO — a coverage row the count check passes but that lies; per-row audit mandatory | RETRO-REQ-20260829-S9C | MEDIUM |
+| [LL-006](LL-006-orphan-negative-assertion.md) | 2026-09-02 | Orphan negative — `not.toHaveBeenCalled` on a spied target without a positive twin cannot fail on a wrong binding; detector script + review §13 | RETRO-REQ-20260901-S7 | HIGH |
 
 ## Seed lessons carried from the framework (context, not incidents)
 - **Append-path correctness** — agent overrides must live at
