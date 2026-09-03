@@ -104,5 +104,28 @@
   "detector_huerfanos": {
     "resultado_real": "2 huerfanos CONFIRMADOS por el orquestador: backend/tests/ayllu-routes.test.ts y backend/src/repositories/boundedRead.test.ts, ambos target=fs.readFileSync neg=1 pos=0. El fix-run arreglo el espia ASINCRONO y dejo huerfano su gemelo SINCRONO.",
     "defecto_del_detector_corregido_por_el_orquestador": "Sin argumentos devolvia 'clean' con exit 0 -- un detector de instrumentos ciegos que da verde cuando no mira nada. Yo mismo lo sufri: mi primera ejecucion sin argumentos dijo 'limpio'. Parcheado a exit 2 con INSTRUMENT-NO-TARGET, separado del exit 1 (veredicto real) por procedencia de exit code (rules/19). Calibrado en TRES direcciones: sin args -> 2, fichero limpio -> 0, fichero con huerfano -> 1."
+  },
+  "decision_usuario_durabilidad_projects": {
+    "fecha": "2026-09-03",
+    "decision": "DEJARLO COMO ESTA. projects/ sigue gitignored en el vault (.gitignore:58).",
+    "datos_presentados": "3.392 ficheros / 47 MB, de los cuales 38,3 MB son md+json+yaml (81%) y 7,2 MB png (76 imagenes). .DS_Store ya excluido en .gitignore:40.",
+    "consecuencia_aceptada": "El store central NO tiene historia git. Un re-snapshot puede borrar informacion sin dejar rastro, y no hay forma de reconstruir un estado previo ni de dirimir que medicion era correcta. Ocurrio DOS veces en el ciclo S7 (16 proyectos con overrides -> 9; guai-home -> 0).",
+    "estado": "CERRADO por decision explicita del usuario tras dos aplazamientos. NO reabrir como 'pendiente' en futuros RETROs ni en RECURRING-ISSUES: no es una deuda sin resolver, es una decision tomada con el dato delante.",
+    "implicacion_operativa": "Toda cifra tomada del store se re-mide en el momento de usarla. Solo lo ESTRUCTURAL (que exista MANIFEST, el layout <plataforma>/<categoria>/, el hash sha256[0:12]) sobrevive a un re-snapshot."
+  },
+  "pendientes_reales_tras_S7": {
+    "usuario": [
+      "chown de node_modules (requiere sudo con contrasena; el orquestador NO puede ejecutarlo -- verificado con 'sudo -n true')"
+    ],
+    "orquestador": [
+      "S7b: mitad jade + FU-S7-3 (2 espias huerfanos) + gate del detector"
+    ],
+    "framework_via_harvest": [
+      "FP-2 gate 3.9-early",
+      "FP-7 hook GATE1",
+      "FP-9 rules/19 R-CONTROL punto 5",
+      "FP-5 sincronizar las tres fuentes de presupuesto",
+      "FD-16"
+    ]
   }
 }
