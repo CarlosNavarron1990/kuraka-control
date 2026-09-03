@@ -114,9 +114,7 @@
     "implicacion_operativa": "Toda cifra tomada del store se re-mide en el momento de usarla. Solo lo ESTRUCTURAL (que exista MANIFEST, el layout <plataforma>/<categoria>/, el hash sha256[0:12]) sobrevive a un re-snapshot."
   },
   "pendientes_reales_tras_S7": {
-    "usuario": [
-      "chown de node_modules (requiere sudo con contrasena; el orquestador NO puede ejecutarlo -- verificado con 'sudo -n true')"
-    ],
+    "usuario": [],
     "orquestador": [
       "S7b: mitad jade + FU-S7-3 (2 espias huerfanos) + gate del detector"
     ],
@@ -127,5 +125,13 @@
       "FP-5 sincronizar las tres fuentes de presupuesto",
       "FD-16"
     ]
+  },
+  "pf1_resuelto": {
+    "fecha": "2026-09-03",
+    "quien": "el usuario ejecuto el chown; el orquestador no podia (sudo pide contrasena, verificado con 'sudo -n true')",
+    "verificacion": "TRES direcciones: (a) los 4 paths owner=xmn; (b) 0 ficheros de root DENTRO de node_modules -- el stat de la raiz no bastaba; (c) prueba de escritura real en node_modules/.vite exitosa.",
+    "sintomas_desaparecidos": "Gates verdes SIN --no-cache (741 backend / 273 frontend). Vite arranca con la config NORMAL: el 504 de zod que dejaba la pagina en blanco ya no aparece, y el rodeo de cacheDir documentado en SMOKE-S7.md deja de ser necesario. Unico error de consola: 404 del favicon, preexistente y cosmetico.",
+    "ciclos_abierto": 6,
+    "efecto": "Deja de ser obligatorio --no-cache en todo gate, y npm install vuelve a ser posible. Los prompts de S7b ya no necesitan arrastrar la restriccion."
   }
 }

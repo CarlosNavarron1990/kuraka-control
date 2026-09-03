@@ -96,6 +96,17 @@
 
 ---
 
+> **RESUELTO 2026-09-03 — el usuario ejecutó el chown.** Verificado por el
+> orquestador en tres direcciones, no dado por bueno:
+> (a) los cuatro paths son de `xmn`; (b) **0 ficheros de root dentro** de
+> `node_modules` (el `stat` de la raíz no bastaba); (c) la prueba de escritura
+> real en `node_modules/.vite` funciona.
+> Síntomas comprobados como desaparecidos: los gates pasan **sin `--no-cache`**
+> (backend 741, frontend 273) y Vite arranca con la **config normal**, sin el
+> rodeo de `cacheDir` — el 504 de `zod` que dejaba la página en blanco ya no
+> aparece; el único error de consola es el 404 del favicon, preexistente.
+> **6 ciclos abierto. No reabrir sin evidencia nueva.**
+
 ### Pattern 3: chown gate failed (P9 / FP-2) — **ESCALATED TO PRODUCT BLOCKER (S7)**
 
 - **Occurrences:** 6 (S9, INT, S9B, S9C, S6, **S7**) — **6º cycle, now RENDERS APP UNLOADABLE**
