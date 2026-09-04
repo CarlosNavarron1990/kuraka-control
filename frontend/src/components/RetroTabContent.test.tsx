@@ -192,3 +192,42 @@ describe("RetroTabContent — disclosure", () => {
     expect(screen.getByText(/Sin cuerpo de RETRO disponible/)).toBeTruthy();
   });
 });
+
+// ── RETRO body renders as markdown (REQ-20260903-S7b Story F) ───────────────
+// Structure/security guarantees are covered once in lib/markdown.test.tsx —
+// these prove RetroTabContent actually pipes `cycle.retro` into MarkdownBody.
+
+describe("RetroTabContent — retro body renders as markdown", () => {
+  it("renders a `##` heading in the retro body as an h2, not literal text in a <pre>", async () => {
+    mockFetchProjectCycles.mockResolvedValue({
+      name: "kuraka-control",
+      cycles: [makeCycle({ req: "REQ-3", retro: "## Findings\n\nDetails here." })],
+      empty: false,
+    });
+
+    renderRetroTab({ name: "kuraka-control" });
+
+    const toggle = await screen.findByRole("button", { name: /REQ-3/ });
+    fireEvent.click(toggle);
+
+    const region = screen.getByRole("region");
+    expect(within(region).getByRole("heading", { level: 2, name: "Findings" })).toBeTruthy();
+    expect(region.querySelector("pre")).toBeNull();
+  });
+
+  it("never mounts an <img> for an <img onerror> payload in the retro body", async () => {
+    mockFetchProjectCycles.mockResolvedValue({
+      name: "kuraka-control",
+      cycles: [makeCycle({ req: "REQ-4", retro: '<img src=x onerror="alert(1)">' })],
+      empty: false,
+    });
+
+    renderRetroTab({ name: "kuraka-control" });
+
+    const toggle = await screen.findByRole("button", { name: /REQ-4/ });
+    fireEvent.click(toggle);
+
+    expect(within(screen.getByRole("region")).getByText(/<img/)).toBeTruthy();
+    expect(document.querySelector("img")).toBeNull();
+  });
+});

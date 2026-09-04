@@ -37,7 +37,7 @@ export interface ProjectsRouterOptions {
  * Express's default handler logs them. Callers pass a `load` closure that
  * already captures its own vaultRoot/name; this helper never touches fs.
  */
-async function withRegisteredProject<T>(
+export async function withRegisteredProject<T>(
   name: string,
   res: Response,
   load: () => Promise<T | "NOT_FOUND">,

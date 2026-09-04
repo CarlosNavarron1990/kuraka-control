@@ -5,10 +5,15 @@ import { LayerFileResponse } from "@kuraka-control/contracts";
 import { LayerPreview } from "./LayerPreview.js";
 
 /**
- * LayerPreview unit tests (AC F13 — story REQ-20260624-S4b).
+ * LayerPreview unit tests (AC F13 — story REQ-20260624-S4b;
+ * markdown rendering — REQ-20260903-S7b-E, freeze §1 D6 / §7 I-E1..I-E5).
  * Covers:
  *   - nothing-selected hint when selectedRel is null
- *   - content rendered in <pre> when response has content string
+ *   - `.md` content rendered as markdown (heading role)
+ *   - non-`.md` content still rendered verbatim in <pre>
+ *   - `<img onerror>` never becomes an <img> node; text stays visible
+ *   - `javascript:` links are emptied by the default urlTransform
+ *   - remote `![t](http://...)` images never load — text placeholder only
  *   - too-large state when too_large is true
  *   - binary state when binary is true
  *   - forbidden state when ForbiddenError is thrown
@@ -77,10 +82,10 @@ describe("LayerPreview — nothing selected", () => {
   });
 });
 
-// ── Content ───────────────────────────────────────────────────────────────────
+// ── Content — `.md` renders as markdown (I-E4) ──────────────────────────────
 
-describe("LayerPreview — content", () => {
-  it("renders content in <pre> block", async () => {
+describe("LayerPreview — markdown content (.md)", () => {
+  it("renders a `#` heading as an h1, not literal text in <pre>", async () => {
     mockFetchLayerFile.mockResolvedValue(
       makeFileResponse({ content: "# TypeScript conventions" }),
     );
@@ -88,22 +93,77 @@ describe("LayerPreview — content", () => {
     renderPreview("conventions/typescript.md");
 
     await waitFor(() => {
-      expect(screen.getByText("# TypeScript conventions")).toBeTruthy();
+      expect(
+        screen.getByRole("heading", { level: 1, name: "TypeScript conventions" }),
+      ).toBeTruthy();
     });
+    expect(document.querySelector("pre")).toBeNull();
   });
+});
 
-  it("renders content inside a pre element", async () => {
+// ── Content — non-`.md` stays verbatim in <pre> (I-E4) ──────────────────────
+
+describe("LayerPreview — non-markdown content (.py)", () => {
+  it("renders content inside a pre element, verbatim", async () => {
     mockFetchLayerFile.mockResolvedValue(
-      makeFileResponse({ content: "# TypeScript conventions" }),
+      makeFileResponse({
+        rel_path: "scripts/x.py",
+        name: "x.py",
+        content: "# not a heading, a Python comment",
+      }),
     );
 
-    renderPreview("conventions/typescript.md");
+    renderPreview("scripts/x.py");
 
     await waitFor(() => {
       const pre = document.querySelector("pre");
       expect(pre).not.toBeNull();
-      expect(pre?.textContent).toContain("# TypeScript conventions");
+      expect(pre?.textContent).toContain("# not a heading, a Python comment");
     });
+    expect(screen.queryByRole("heading")).toBeNull();
+  });
+});
+
+// ── Markdown security — I-E1/I-E2/I-E3, AC4/AC5 ─────────────────────────────
+
+describe("LayerPreview — markdown security", () => {
+  it("never mounts an <img> for an <img onerror> HTML payload; text stays visible", async () => {
+    mockFetchLayerFile.mockResolvedValue(
+      makeFileResponse({ content: '<img src=x onerror="alert(1)">' }),
+    );
+
+    renderPreview("notes/payload.md");
+
+    await waitFor(() => {
+      expect(screen.getByText(/<img/)).toBeTruthy();
+    });
+    expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("empties the href of a `javascript:` link (default urlTransform)", async () => {
+    mockFetchLayerFile.mockResolvedValue(
+      makeFileResponse({ content: "[x](javascript:alert(1))" }),
+    );
+
+    renderPreview("notes/payload.md");
+
+    await waitFor(() => {
+      const link = screen.getByText("x").closest("a");
+      expect(link?.getAttribute("href")).toBe("");
+    });
+  });
+
+  it("never loads a remote markdown image; shows a text placeholder instead", async () => {
+    mockFetchLayerFile.mockResolvedValue(
+      makeFileResponse({ content: "![t](http://x/y.png)" }),
+    );
+
+    renderPreview("notes/payload.md");
+
+    await waitFor(() => {
+      expect(screen.getByText("[imagen: t — http://x/y.png]")).toBeTruthy();
+    });
+    expect(document.querySelector("img")).toBeNull();
   });
 });
 

@@ -38,3 +38,13 @@ absolute-claim hits.
    is sized 100–150K (matches `aggregate-telemetry.py` BUDGETS
    architect-reviewer = 100K/180K), and >1.5x of THAT band still writes its
    cause in the checkpoint before the next invocation.
+
+5. **Story size class (S7b data).** Before invoking 4a/4b, classify the story
+   from the freeze's authorized set: **L** = ≥4 new files OR ≥30 planned tests
+   OR ≥2 new components; **M** otherwise; **S** = tests-only / ≤3 files. Band:
+   S = 0,7× · M = 1,0× · L = **1,3×** the `kuraka-policies` per-story band.
+   Reviewers (5 / 5.5) over ≥4 stories in one diff: 1,5× their band. Data:
+   S7b's four L stories ran 1,13 / 1,16 / 1,27 / 1,27× against M (all < 1,3×);
+   the three S/M stories ran 0,76 / 0,90 / 0,92×; code-reviewer 1,51× and
+   security-reviewer 1,54× over six stories. The deviations were sizing, not
+   discipline (no run showed the T10 high-tokens/low-tool-use signature).

@@ -206,7 +206,7 @@ async function _resolveBaseline(
     try {
       const text = await readTextBounded(baselineAbs);
       result.baselineRead = "ok";
-      result.baselineHash = _hash12(Buffer.from(text, "utf8"));
+      result.baselineHash = hash12(Buffer.from(text, "utf8"));
       result.baseline_lines = countLines(text);
     } catch (err) {
       result.baselineRead = "failed";
@@ -232,7 +232,7 @@ async function _buildEntry(
   let lines: number | null = null;
   try {
     const buf = await readBufferBounded(absPath);
-    hash = _hash12(buf);
+    hash = hash12(buf);
     size_bytes = buf.byteLength;
     lines = countLines(buf.toString("utf8"));
   } catch (err) {
@@ -267,6 +267,9 @@ async function _buildEntry(
   };
 }
 
-function _hash12(buf: Buffer): string {
+/** sha256 hex, first 12 chars — exported for reuse by `overrideDiffReader.ts`
+ *  (Story D / SCHEMA-FROZEN-REQ-20260903-S7b.md §4.2: "hash12 se EXPORTA
+ *  desde overridesReader.ts", 2 real consumers, rules/18 §4 exception). */
+export function hash12(buf: Buffer): string {
   return crypto.createHash("sha256").update(buf).digest("hex").slice(0, 12);
 }

@@ -14,6 +14,10 @@ session.
 1. **A missing/truncated report is evidence of NOTHING** (R-CUERPO: a report
    is not the body). Never treat absence of a report as absence of work, and
    never re-invoke blind — a re-run over a half-edited tree compounds the damage.
+   The last message cuts BOTH ways: it can also **understate / SUBESTIMAR**
+   what landed (S7b Story D, cut by a 429: "now I add the route" — the route
+   was already at `projectAgents.ts:47`, live 200 / 25 177 B). Trusting it would
+   have duplicated the route. The tree is the only state, in both directions.
 2. **Verify the tree from zero, deterministically (0 tokens):**
    - `git status --porcelain` + `git diff --stat <baseline>` → touched set
      **vs the freeze's authorized set** (extra file ⇒ BLOCKER, T9);

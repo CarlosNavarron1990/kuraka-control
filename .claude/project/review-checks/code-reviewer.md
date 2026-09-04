@@ -90,16 +90,26 @@ the Phase 6.8 browser smoke).
 
 ## 13) Negative spy assertions: run the orphan detector, do not argue it
 
-For every test file in the diff, run
-`python3 .claude/project/scripts/orphan-negatives.py <files>` and paste the
-output. Any `ORPHAN` line is an IMPORTANT finding: a `not.toHaveBeenCalled*`
-on a spied module target with no positive `toHaveBeenCalled*` twin on the same
-target cannot fail when the spy binding is wrong (S7 F#2: `import * as fsp`
-vs default import — the SEC-3 "never reads an oversized file" test passed
-with any implementation). When the twin is missing, ALSO check the import
-form of the spied module in the test against the module under test
-(`grep -n "from \"node:fs" <src> <test>`): default vs namespace vs named are
-different objects. Evidence: `conventions/test-evidence-chain.md` EC-T.
+For every test file in the diff, run the gate command frozen in
+`conventions/green-gate-reach.md` §3 (**never `xargs`** — it collapses the
+instrument's exit 2 into exit 0/1 on macOS, see CAL-B):
+
+```
+python3 .claude/project/scripts/orphan-negatives.py $(git diff --name-only <baseline_3.9>..HEAD -- '*.test.ts' '*.test.tsx'); echo "orphan-gate exit=$?"
+```
+
+and paste the output. Read the exit code by its own table, never by presence
+of the word "clean": `0` = clean (green) · `1` = `ORPHAN` lines found
+(IMPORTANT finding, gate FAILS) · `2` = `INSTRUMENT-NO-TARGET` (the diff
+touched no test files — **N/A, never green**). An `ORPHAN` line means a
+`not.toHaveBeenCalled*` on a spied module target with no positive
+`toHaveBeenCalled*` twin on the same target — it cannot fail when the spy
+binding is wrong (S7 F#2: `import * as fsp` vs default import — the SEC-3
+"never reads an oversized file" test passed with any implementation). When
+the twin is missing, ALSO check the import form of the spied module in the
+test against the module under test (`grep -n "from \"node:fs" <src> <test>`):
+default vs namespace vs named are different objects. Evidence:
+`conventions/test-evidence-chain.md` EC-T.
 
 ## 14) A mitigation creates an error path — review that path as new surface
 
@@ -114,3 +124,22 @@ carried `absPath` in its message and `/ayllu/map` echoed `err.message` into
 the 500 — before the story an oversized file was simply read; after it the
 vault's absolute path travelled to the client. Structural fix: the message
 never carries the path (stderr does), so no per-route branch is needed.
+
+## 15) User-visible literals and a11y attributes: table against the freeze, not against the implementation
+
+For every `title=`, `aria-label=`, placeholder or rendered copy literal the diff
+adds (`grep -nE 'title=|aria-label=|placeholder=' <diff .tsx files>`), fill:
+
+| literal (verbatim) | freeze line (§6 copy table) | element | role / native semantics | test cites EC-L? |
+
+- A literal with no freeze line is a **finding** (copy invented by the
+  implementer) unless the story explicitly leaves copy free.
+- `aria-label` on an element without a role or native semantics (`<span>`,
+  `<div>`) is invisible to assistive tech — finding; the label goes on a
+  `role="img"`/button/link or becomes visible text.
+- Spanish first (PRODUCT.md): an English-only `title` is a finding; the
+  bilingual form is `"<es> · <en>"` or the freeze's own text.
+- The test asserts the freeze literal (EC-L), never `expect(el.title).toBe(<what
+  the component renders>)` copied from the implementation. S7b F#2: the test
+  fixed the English deviation; fixing it surfaced two more English-only
+  tooltips in the same file — a missing instrument, not a slip.

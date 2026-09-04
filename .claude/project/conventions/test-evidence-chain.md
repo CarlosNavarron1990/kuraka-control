@@ -23,6 +23,7 @@ TABLE, not intentions.
 | **EC-O** (Observe) | Is the instrument provably attached to the executed path? | Positive control: spy `toHaveBeenCalledTimes(>=1)` on the legit path; negative-AC greps hit a planted token. `vi.spyOn` does NOT intercept a NAMED import — pin the namespace-import form |
 | **EC-I** (Independent oracle) | Is the expected value computed WITHOUT the code under test? | Parity/reference sides never reuse the production function they test (S9 trap 4: `dedupeEdges` on both sides) |
 | **EC-N** (Non-vacuous) | Does the assertion FAIL on empty/degenerate input? | Subset assertions pair with a cardinality check (S9 trap 2: edge-subset passes on the empty set) |
+| **EC-L** (Literal from freeze) | Is the user-visible string the test asserts the FROZEN one? | The literal is copied from the freeze (`§6` copy table) and the test cites its line (`// EC-L freeze §6:501`). A literal taken from the implementation is not evidence: S7b F#2 froze `title` = "cita el ciclo <cycle> (archivado)" (Spanish), the component shipped English in `title` + Spanish in an `aria-label` on a role-less `<span>` — and the test asserted the English. The test fixed the deviation. Fixing it surfaced two more English-only tooltips in the same file |
 
 **Inverted trap (false positive):** a negative-AC grep also reads comments.
 Never name a forbidden symbol in prose/comments of the file it is banned from;

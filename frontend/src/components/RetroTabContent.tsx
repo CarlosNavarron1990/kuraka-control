@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { Cycle } from "@kuraka-control/contracts";
 import { fetchProjectCycles } from "../api/projectCycles.js";
 import { Badge } from "./Badge.js";
+import { MarkdownBody } from "../lib/markdown.js";
 
 // ── RetroTabContent ────────────────────────────────────────────────────────────
 //
@@ -19,7 +20,9 @@ import { Badge } from "./Badge.js";
 // Row: `req` (monospace) · fecha · veredicto (primera línea, truncado CSS +
 // `title`) · indicador de telemetría · rama. Disclosure accesible
 // (aria-expanded/aria-controls) muestra el cuerpo completo del RETRO — ya
-// viene en el payload, sin fetch adicional (SCHEMA-FROZEN §5).
+// viene en el payload, sin fetch adicional (SCHEMA-FROZEN §5). El cuerpo se
+// renderiza como markdown (REQ-20260903-S7b Story F) vía `MarkdownBody`
+// (`lib/markdown.tsx`) — mismas garantías de seguridad que `LayerPreview`.
 
 interface RetroTabContentProps {
   name: string;
@@ -133,19 +136,7 @@ function CycleRow({ cycle }: { cycle: Cycle }) {
           }}
         >
           {cycle.retro !== null ? (
-            <pre
-              style={{
-                whiteSpace: "pre-wrap",
-                wordBreak: "break-word",
-                fontSize: "12px",
-                lineHeight: 1.6,
-                color: "var(--text-2)",
-                margin: 0,
-                fontFamily: "inherit",
-              }}
-            >
-              {cycle.retro}
-            </pre>
+            <MarkdownBody style={{ fontSize: "12px" }}>{cycle.retro}</MarkdownBody>
           ) : (
             <p style={{ fontSize: "12px", color: "var(--text-3)", margin: 0 }}>
               Sin cuerpo de RETRO disponible.

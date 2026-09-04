@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchLayerFile } from "../api/projectLayer.js";
+import { MarkdownBody } from "../lib/markdown.js";
 
 /** Check error name instead of instanceof so mocks work correctly in tests. */
 function isForbiddenError(err: unknown): boolean {
@@ -99,6 +100,12 @@ export function LayerPreview({ name, selectedRel }: LayerPreviewProps) {
 
       if (data.binary) {
         return <HintText>Binary file — cannot preview</HintText>;
+      }
+
+      // Only `.md` (including `.append.md`) renders as markdown (I-E4);
+      // everything else keeps the verbatim <pre> below unchanged.
+      if (selectedRel.endsWith(".md")) {
+        return <MarkdownBody>{data.content ?? ""}</MarkdownBody>;
       }
 
       return (

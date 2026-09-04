@@ -140,15 +140,20 @@ describe("GET /api/ayllu/doc/:kind/:id — happy path (S2.39)", () => {
   afterAll(() => close());
 
   it("S2.39 — 200, {kind,id,raw} matches the exact fixture bytes (not truncated/re-serialized)", async () => {
-    const res = await fetch(`${baseUrl}/api/ayllu/doc/agent/agent-no-markers`);
-
-    expect(res.status).toBe(200);
-    const body = await res.json();
     const expectedRaw = fs.readFileSync(
       path.join(STATIC_FIXTURE_ROOT, "agents", "agent-no-markers.md"),
       "utf-8",
     );
+    const spy = vi.spyOn(fs, "readFileSync");
+
+    const res = await fetch(`${baseUrl}/api/ayllu/doc/agent/agent-no-markers`);
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
     expect(body).toEqual({ kind: "agent", id: "agent-no-markers", raw: expectedRaw });
+    expect(spy).toHaveBeenCalled();
+
+    spy.mockRestore();
   });
 });
 

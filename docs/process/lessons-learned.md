@@ -336,6 +336,59 @@ inline (ahorra tokens en cada invocación).
 
 ---
 
+## LL-021 — Un instrumento que enumera formas calla ante las que no enumera: falla cerrado
+
+- **REQ origen**: REQ-20260903-S7b-capa-jade-append
+- **Síntoma**: el detector de negativos huérfanos (nacido en Story C) reconocía
+  `not.toHaveBeenCalled`; un negativo escrito como
+  `expect(spy.mock.calls.filter(...)).toHaveLength(0)` le pasó por delante —
+  **exit 0 sobre un fichero con huérfano**, reproducido en Fase 5 (F#1). Su
+  comentario "control positivo: ver test X" era falso: X no tiene espía. El
+  censo posterior halló una tercera forma viva (`mock.calls.some(...)).toBe(false)`)
+  y 26/35 ficheros con mocks fuera del alcance (`vi.fn`).
+- **Causa raíz**: el instrumento clasificaba por formas enumeradas y trataba
+  "no reconocido" como "limpio". Silencio = falso verde estructural. Añadir
+  formas una a una es whack-a-mole.
+- **Regla que aplica**: forma no reconocida sobre un objetivo rastreado ⇒
+  `UNCLASSIFIED`, exit ≠ 0; alcance declarado con cifra; calibración pegada,
+  no apuntada. Ver `conventions/instrument-calibration.md` check 6.
+
+---
+
+## LL-022 — "Seguro por construcción" es una claim por clase de amenaza: XSS, red y coste son tres mediciones
+
+- **REQ origen**: REQ-20260903-S7b-capa-jade-append
+- **Síntoma**: el orquestador afirmó al usuario que react-markdown era "seguro
+  por construcción". Lo era contra XSS (31 payloads) y contra red
+  (`components.img` → `<span>`); el parser GFM resultó **superlineal**
+  (16/32/64/128 KiB → 75/203/796/2.549 ms; texto plano 6/6/14/33 ms) con
+  `MAX_READ_BYTES` = 1 MiB, 8x el peor caso medido. Solo 5.5 lo midió.
+- **Causa raíz**: una palabra ("seguro") cubriendo tres clases, de las que se
+  habían medido dos. Extrapolación, no reproducción (T9.1).
+- **Regla que aplica**: toda dependencia que parsea contenido de terceros
+  lleva en el freeze una tabla de escalado (4 duplicaciones hasta la cota de
+  lectura, forma adversa vs plana); la cota de render es un early return antes
+  del parser y ≤ el mayor tamaño bajo umbral; la claim se escribe por clase
+  con su marca. Ver `instrument-calibration.md` check 7; 5.5 no omitible.
+
+---
+
+## LL-023 — Un aplazamiento condicionado caduca solo; la condición se ejecuta, no se recuerda
+
+- **REQ origen**: REQ-20260903-S7b-capa-jade-append
+- **Síntoma**: la capa jade se aplazó por SEC-3 (cerrado en S7) y el diff por
+  PF-1 (cerrado por el chown del usuario). Ninguno se desbloqueó por decisión:
+  el usuario los encontró mirando la pantalla y añadió dos stories en el gate
+  1+2. El campo de checkpoint que S7 propuso para esto no se escribió (grep = 0).
+- **Causa raíz**: la condición vivía en prosa de una RETRO; nadie la relee
+  cuando cambia el hecho que la sostiene.
+- **Regla que aplica**: cada aplazamiento es una fila de
+  `docs/process/FOLLOW-UPS.md` con un COMANDO de caducidad y su valor de hoy;
+  el orquestador corre todos en 3.9 y al cerrar cada story; una fila que flipa
+  se re-evalúa en el ciclo. Ver `conventions/conditional-deferrals.md`.
+
+---
+
 ## Formato para nuevas lecciones
 
 Cuando el `final-auditor` produce un retro con una lección nueva, añade una

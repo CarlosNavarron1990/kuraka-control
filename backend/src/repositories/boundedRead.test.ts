@@ -128,6 +128,17 @@ describe("readTextBoundedSync", () => {
     expect(text).toBe("sync content");
   });
 
+  it("should call readFileSync exactly once for a file under the cap (positive control for the spy below)", () => {
+    const filePath = path.join(tempDir, "sync-small-spied.txt");
+    fs.writeFileSync(filePath, "sync content", "utf8");
+    const spy = vi.spyOn(fs, "readFileSync");
+
+    readTextBoundedSync(filePath);
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    spy.mockRestore();
+  });
+
   it("should throw FileTooLargeError and never call readFileSync when size > MAX_READ_BYTES", () => {
     const filePath = path.join(tempDir, "sync-big.bin");
     fs.writeFileSync(filePath, Buffer.alloc(MAX_READ_BYTES + 1, "a"));

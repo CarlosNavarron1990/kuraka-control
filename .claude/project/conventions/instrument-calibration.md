@@ -99,3 +99,61 @@ state can be reconstructed). S7 digest: `skills 104` (real 86), `petsuite
 bi-platform` (real mono) — the po-analyst re-measured, which is the exact
 spend T1 exists to avoid. Rule: only STRUCTURAL facts enter a digest as
 givens; every live count enters as `[MEDIDO <cmd> <ts> — re-medir al usar]`.
+
+## Shape census — an instrument that recognizes shapes fails CLOSED (REQ-20260903-S7b)
+
+**Check 6.** An instrument that classifies source lines by enumerated shapes
+(a regex per assertion form, a list of allowed tokens) is blind to every shape
+it did not enumerate — and blindness reads as `clean`. S7b F#1: the orphan
+detector born in Story C saw `not.toHaveBeenCalled`; a negative written as
+`expect(spy.mock.calls.filter(...)).toHaveLength(0)` walked past it — exit 0 on
+a file WITH an orphan, reproduced — and the docstring's "positive control: see
+test X" cited a test with no spy at all. The rule the cycle imposed on everyone,
+broken inside the instrument that imposes it.
+
+Mechanical requirements for any shape-classifying instrument in this project:
+
+1. **Unknown shape on a known target ⇒ finding, never silence.** Every line
+   that references a tracked target (a spy variable, a frozen token) and matches
+   NO recognized shape is printed as `UNCLASSIFIED <file:line> <shape>` and the
+   run exits non-zero (the detector uses exit 3). Adding shapes one by one is
+   whack-a-mole; failing closed is the systemic fix.
+2. **Declared scope.** The docstring states what the instrument does NOT look
+   at, with today's count (detector: `vi.spyOn` only — 26/35 mock-using test
+   files use `vi.fn`/`vi.stubGlobal` and are outside; FU-S7b-2).
+3. **Census at authoring and at every review §13:** run the instrument over
+   the whole tree, paste the `UNCLASSIFIED` count. Today: 0 on the 9 `vi.spyOn`
+   files. A non-zero count is classified (new shape → recognized as neg/pos, or
+   an explicit "not an assertion on the target") before the gate is trusted.
+4. **The calibration comment is a pasted command, not a pointer.** "Positive
+   control: see test X" is a claim about X (R-CUERPO); paste the planted-shape
+   run and its exit code instead.
+
+## Input-size scaling — "safe by construction" is a claim PER THREAT CLASS (REQ-20260903-S7b)
+
+**Check 7.** A new parser/renderer over third-party content (markdown from
+registered projects' files, diffs of vault overrides) is measured for
+**cost**, not only for injection. S7b: react-markdown was verified against 31
+hostile payloads (XSS: safe) and `components.img` made network fetches
+structurally impossible (network: safe) — and the orchestrator told the user
+"safe by construction". The GFM parser is **superlinear**: 16/32/64/128 KiB
+tables → 75/203/796/2 549 ms (plain text 6/6/14/33 ms), while `MAX_READ_BYTES`
+was 1 MiB = 8× the worst case measured. Nobody would have deduced it reading
+the code; only 5.5 measured it.
+
+Mechanical requirements, in the freeze §Instrumentos, for every dependency
+that parses content the app does not author:
+
+1. **Four doublings up to the read cap**, adversarial shape vs plain shape,
+   wall-clock pasted as a table. "Adversarial" = the grammar's most expensive
+   construct (GFM table, nested lists, pathological diff).
+2. **Render/parse cap ≤ the largest size measured under the threshold** (this
+   project: 100 ms per render). The cap is an **early return BEFORE the parser**
+   (`markdown.tsx:66`: 1 075 ms → 0,001 ms), so the parser is unreachable, not
+   merely avoided.
+3. **The claim names its class.** "Safe by construction" is written as
+   `safe(XSS) [VERIFICADO 31 payloads]` · `safe(network) [VERIFICADO components.img]`
+   · `safe(cost) [MEDIDO tabla]` — three verdicts, never one word covering
+   three measurements. An unmeasured class is `[SIN VERIFICAR]`.
+4. **5.5 is not omittable** when the diff adds such a parser (extends LL-019's
+   throw/Error criterion; FP-10).

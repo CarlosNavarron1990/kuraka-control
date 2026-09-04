@@ -37,9 +37,9 @@ export const REGISTRY_PATH_DISPLAY_MAP: Record<RegistryPathStatus, RegistryPathD
 };
 
 const CONSEQUENCE_ES =
-  "Los tabs Config y Project Layer leen esta ruta; si no es la copia real, lo que muestran está desfasado";
+  "Los tabs Config, Project Layer y la sección jade de Agentes leen esta ruta; si no es la copia real, lo que muestran está desfasado";
 const CONSEQUENCE_EN =
-  "Config and Project Layer tabs read this path; if it is not the real copy, what they show is stale";
+  "Config, Project Layer and the jade Agents section read this path; if it is not the real copy, what they show is stale";
 
 function buildLabel(check: RegistryPathCheck): string {
   if (check.status === "branch_differs") {

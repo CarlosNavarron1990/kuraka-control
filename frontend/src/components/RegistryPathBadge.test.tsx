@@ -90,13 +90,13 @@ describe("RegistryPathBadge — a11y (AC8)", () => {
   it("carries the consequence text in its accessible name (aria-label)", () => {
     render(<RegistryPathBadge check={makeCheck({ status: "ok" })} />);
     const el = screen.getByText("ruta verificada").closest("[aria-label]");
-    expect(el?.getAttribute("aria-label")).toContain("Config y Project Layer");
+    expect(el?.getAttribute("aria-label")).toContain("Config, Project Layer y la sección jade de Agentes");
   });
 
   it("carries the English consequence subtitle in title", () => {
     render(<RegistryPathBadge check={makeCheck({ status: "ok" })} />);
     const el = screen.getByText("ruta verificada").closest("[title]");
-    expect(el?.getAttribute("title")).toContain("Config and Project Layer");
+    expect(el?.getAttribute("title")).toContain("Config, Project Layer and the jade Agents section");
   });
 });
 

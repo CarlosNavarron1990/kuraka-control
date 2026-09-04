@@ -16,6 +16,7 @@ import { env } from "./config/env.js";
 import { healthRouter } from "./routes/health.js";
 import { createAylluRouter } from "./routes/ayllu.js";
 import { createProjectsRouter } from "./routes/projects.js";
+import { createProjectAgentsRouter } from "./routes/projectAgents.js";
 import { createTriageRouter } from "./routes/triage.js";
 
 export interface AppOptions {
@@ -36,6 +37,7 @@ export function createApp(options: AppOptions = {}): express.Express {
   app.use("/api", healthRouter);
   app.use("/api", createAylluRouter({ vaultRoot }));
   app.use("/api", createProjectsRouter({ vaultRoot }));
+  app.use("/api", createProjectAgentsRouter({ vaultRoot }));
   app.use("/api", createTriageRouter({ vaultRoot }));
 
   return app;

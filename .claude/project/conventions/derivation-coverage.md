@@ -53,3 +53,24 @@ existed**. This convention creates it. Framework twin: rules/19 R-DERIVA.
    two `INCLUIDO` rows for edge labels while zero edges carry labels
    (`AylluEdge = {from,to}`, no text) — the count check passed both; only the
    audit caught them, preventing a false smoke defect (SMOKE-S9C section 5).
+
+## Surface set — a story that changes HOW a content kind renders enumerates every renderer (REQ-20260903-S7b)
+
+When a story changes the rendering of a **kind** of content (markdown bodies,
+diffs, timestamps, chip states) rather than one screen, the source it derives
+from is not the REQ's sentence — it is the set of components that render that
+kind today. The coverage table gets **one row per existing renderer**, from a
+grep pasted verbatim into the digest, each with a disposition:
+
+```
+grep -rn '<pre' frontend/src --include='*.tsx' | grep -v test   # markdown-as-text sites
+```
+
+S7b: Story E rendered markdown in `LayerPreview` only. The user, looking at the
+screen, found the RETRO tab, the triage detail and `PromptViewer` still painting
+it raw — three real gaps, one new story (F), one shared `lib/markdown.tsx` so
+the security guarantees hold by construction in all five sites. Rows in the
+table == hits of the grep (count check); each `INCLUIDO` cites the line where
+the shared renderer is used; `EXCLUIDO` needs the reason (PromptViewer: raw by
+default is the product — the exact prompt text is what the reader debugs).
+Framework counterpart: rules/17 T1.1 (g), proposed as FP-11.

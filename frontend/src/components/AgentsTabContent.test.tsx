@@ -1,19 +1,32 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { OverrideEntry, OverridePlatform, ProjectOverridesResponse } from "@kuraka-control/contracts";
+import type { ProjectAppendsResponse, ProjectOverridesResponse, RegistryPathCheck } from "@kuraka-control/contracts";
 import { AgentsTabContent } from "./AgentsTabContent.js";
 
 /**
- * AgentsTabContent unit tests (Story A / REQ-20260901-S7, tab Agentes).
- * No test fixes a vault-real count/name (rules/17 T9.1 / SCHEMA-FROZEN
- * I-A6) — every fixture below is synthetic.
+ * AgentsTabContent unit tests — the container that mounts the jade
+ * AppendsSection before the gold OverridesSection (Story A /
+ * REQ-20260903-S7b, SCHEMA-FROZEN-REQ-20260903-S7b.md §5 ENMIENDA-F1). Per
+ * §10 this file carries the 3 container-level cases; the 6 pre-existing
+ * gold-section cases moved to OverridesSection.test.tsx, and the jade
+ * section's own cases live in AppendsSection.test.tsx. No test fixes a
+ * vault-real count/name (rules/17 T9.1 / SCHEMA-FROZEN I-A6) — every
+ * fixture below is synthetic.
  */
 
+const mockFetchProjectAppends = vi.fn();
 const mockFetchProjectOverrides = vi.fn();
+const mockFetchRegistryPathCheck = vi.fn();
 
+vi.mock("../api/projectAppends.js", () => ({
+  fetchProjectAppends: (...args: unknown[]) => mockFetchProjectAppends(...args),
+}));
 vi.mock("../api/projectOverrides.js", () => ({
   fetchProjectOverrides: (...args: unknown[]) => mockFetchProjectOverrides(...args),
+}));
+vi.mock("../api/projectRegistryPath.js", () => ({
+  fetchRegistryPathCheck: (...args: unknown[]) => mockFetchRegistryPathCheck(...args),
 }));
 
 afterEach(() => {
@@ -21,39 +34,41 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function makeEntry(overrides: Partial<OverrideEntry> = {}): OverrideEntry {
+function makeAppendsResponse(overrides: Partial<ProjectAppendsResponse> = {}): ProjectAppendsResponse {
   return {
-    category: "agents",
-    rel_path: "agents/fixture-agent.md",
-    name: "fixture-agent",
-    hash: "abc123abc123",
-    size_bytes: 400,
-    lines: 20,
-    baseline_rel_path: "agents/fixture-agent.md",
-    baseline_exists: true,
-    baseline_lines: 18,
-    comparison: "divergent",
-    ...overrides,
-  };
-}
-
-function makePlatform(overrides: Partial<OverridePlatform> = {}): OverridePlatform {
-  return {
-    platform: "claude",
-    snapshot: "2026-09-01",
-    entries: [makeEntry()],
+    name: "fixture-proj",
+    registered_path: "/synthetic/fixture-proj",
+    state: "no_agents_dir",
+    entries: [],
+    empty: true,
     truncated: false,
     ...overrides,
   };
 }
 
-function makeResponse(overrides: Partial<ProjectOverridesResponse> = {}): ProjectOverridesResponse {
+function makeOverridesResponse(overrides: Partial<ProjectOverridesResponse> = {}): ProjectOverridesResponse {
+  return { name: "fixture-proj", platforms: [], empty: true, ...overrides };
+}
+
+function makeRegistryPathCheck(overrides: Partial<RegistryPathCheck> = {}): RegistryPathCheck {
   return {
     name: "fixture-proj",
-    platforms: [makePlatform()],
-    empty: false,
+    registered_path: "/synthetic/fixture-proj",
+    exists: true,
+    is_directory: true,
+    head_branch: "main",
+    last_backup_branch: "main",
+    last_backup: "2026-09-01",
+    last_mount: "2026-09-01",
+    status: "ok",
     ...overrides,
   };
+}
+
+function mockHappyPath() {
+  mockFetchProjectAppends.mockResolvedValue(makeAppendsResponse());
+  mockFetchProjectOverrides.mockResolvedValue(makeOverridesResponse());
+  mockFetchRegistryPathCheck.mockResolvedValue(makeRegistryPathCheck());
 }
 
 function renderTab(props: { name: string; enabled?: boolean }) {
@@ -65,208 +80,58 @@ function renderTab(props: { name: string; enabled?: boolean }) {
   );
 }
 
-// ── Lazy fetch (AC10) ─────────────────────────────────────────────────────────
+describe("AgentsTabContent — jade before gold (§1 D1 frozen order)", () => {
+  it("renders the jade section's empty state before the gold section's", async () => {
+    mockHappyPath();
+    const { container } = renderTab({ name: "fixture-proj" });
 
-describe("AgentsTabContent — lazy fetch", () => {
-  it("does NOT call fetchProjectOverrides when enabled is false", async () => {
-    mockFetchProjectOverrides.mockResolvedValue(makeResponse());
-    renderTab({ name: "fixture-proj", enabled: false });
-    await Promise.resolve();
-    expect(mockFetchProjectOverrides).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(screen.getByText("Este proyecto no tiene ajustes de agente")).toBeTruthy();
+      expect(screen.getByText("Este proyecto no tiene overrides")).toBeTruthy();
+    });
+
+    const jadeIdx = container.innerHTML.indexOf("Este proyecto no tiene ajustes de agente");
+    const goldIdx = container.innerHTML.indexOf("Este proyecto no tiene overrides");
+    expect(jadeIdx).toBeGreaterThan(-1);
+    expect(jadeIdx).toBeLessThan(goldIdx);
   });
+});
 
-  it("[calibration] fetches exactly once when enabled is true", async () => {
-    mockFetchProjectOverrides.mockResolvedValue(makeResponse());
-    renderTab({ name: "fixture-proj", enabled: true });
-    await waitFor(() => expect(mockFetchProjectOverrides).toHaveBeenCalledTimes(1));
+describe("AgentsTabContent — two GovernanceBadge pills", () => {
+  it("renders one jade badge and one gold badge, each owned by its section", async () => {
+    mockHappyPath();
+    renderTab({ name: "fixture-proj" });
+
+    await waitFor(() => {
+      expect(screen.getByText("jade")).toBeTruthy();
+      expect(screen.getByText("gold")).toBeTruthy();
+    });
   });
+});
 
-  it("does not refetch on an unmount -> remount cycle (tab switch away and back)", async () => {
-    mockFetchProjectOverrides.mockResolvedValue(makeResponse());
+describe("AgentsTabContent — both queries are lazy", () => {
+  it("fetches neither while disabled, then fetches each exactly once when enabled", async () => {
+    mockHappyPath();
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     const { rerender } = render(
       <QueryClientProvider client={queryClient}>
-        <AgentsTabContent name="fixture-proj" />
+        <AgentsTabContent name="fixture-proj" enabled={false} />
       </QueryClientProvider>,
     );
-    await waitFor(() => expect(mockFetchProjectOverrides).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    expect(mockFetchProjectAppends).not.toHaveBeenCalled();
+    expect(mockFetchProjectOverrides).not.toHaveBeenCalled();
 
-    // Simulate the shell's tab-away: unmounts AgentsTabContent entirely.
-    rerender(<QueryClientProvider client={queryClient}>{null}</QueryClientProvider>);
-    // Tab back: remounts under the same QueryClient.
     rerender(
       <QueryClientProvider client={queryClient}>
-        <AgentsTabContent name="fixture-proj" />
+        <AgentsTabContent name="fixture-proj" enabled={true} />
       </QueryClientProvider>,
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Plataforma: claude")).toBeTruthy();
+      expect(mockFetchProjectAppends).toHaveBeenCalledTimes(1);
+      expect(mockFetchProjectOverrides).toHaveBeenCalledTimes(1);
     });
-    expect(mockFetchProjectOverrides).toHaveBeenCalledTimes(1);
-  });
-});
-
-// ── Empty state (AC13) ────────────────────────────────────────────────────────
-
-describe("AgentsTabContent — empty state", () => {
-  it("renders the bilingual empty state with the capture hint", async () => {
-    mockFetchProjectOverrides.mockResolvedValue(makeResponse({ platforms: [], empty: true }));
-    renderTab({ name: "fixture-proj" });
-
-    await waitFor(() => {
-      expect(screen.getByText("Este proyecto no tiene overrides")).toBeTruthy();
-      expect(screen.getByText("This project has no overrides")).toBeTruthy();
-      expect(screen.getByText(/Se capturan al montar/)).toBeTruthy();
-    });
-  });
-});
-
-// ── Two platforms, sections + categories (AC11) ───────────────────────────────
-
-describe("AgentsTabContent — multi-platform render", () => {
-  it("renders one section per platform with the snapshot date and days-ago text", async () => {
-    mockFetchProjectOverrides.mockResolvedValue(
-      makeResponse({
-        platforms: [
-          makePlatform({ platform: "claude", snapshot: "2026-09-01" }),
-          makePlatform({
-            platform: "antigravity",
-            snapshot: "2026-08-01",
-            entries: [makeEntry({ comparison: "not_comparable", baseline_lines: null })],
-          }),
-        ],
-      }),
-    );
-    renderTab({ name: "fixture-proj" });
-
-    await waitFor(() => {
-      expect(screen.getByText("Plataforma: claude")).toBeTruthy();
-      expect(screen.getByText("Plataforma: antigravity")).toBeTruthy();
-    });
-  });
-
-  it("shows the stale-snapshot badge past 14 days and omits it within 14 days", async () => {
-    const veryOld = new Date();
-    veryOld.setDate(veryOld.getDate() - 30);
-    const staleDate = veryOld.toISOString().slice(0, 10);
-
-    mockFetchProjectOverrides.mockResolvedValue(
-      makeResponse({ platforms: [makePlatform({ platform: "claude", snapshot: staleDate })] }),
-    );
-    renderTab({ name: "fixture-proj" });
-
-    await waitFor(() => {
-      expect(screen.getByText("snapshot antiguo (más de 14 días)")).toBeTruthy();
-    });
-  });
-
-  it('shows "sin fecha de snapshot" when snapshot is null', async () => {
-    mockFetchProjectOverrides.mockResolvedValue(
-      makeResponse({ platforms: [makePlatform({ platform: "claude", snapshot: null })] }),
-    );
-    renderTab({ name: "fixture-proj" });
-
-    await waitFor(() => {
-      expect(screen.getByText("sin fecha de snapshot")).toBeTruthy();
-    });
-  });
-
-  it("renders the truncated notice when a platform reports truncated: true", async () => {
-    mockFetchProjectOverrides.mockResolvedValue(
-      makeResponse({ platforms: [makePlatform({ truncated: true })] }),
-    );
-    renderTab({ name: "fixture-proj" });
-
-    await waitFor(() => {
-      expect(screen.getByText(/Listado incompleto/)).toBeTruthy();
-    });
-  });
-});
-
-// ── Row rendering: 5 comparisons -> 5 labels (AC12) ───────────────────────────
-
-describe("AgentsTabContent — comparison labels", () => {
-  it("renders the correct label for each of the 5 comparison states", async () => {
-    mockFetchProjectOverrides.mockResolvedValue(
-      makeResponse({
-        platforms: [
-          makePlatform({
-            entries: [
-              makeEntry({ rel_path: "agents/a.md", name: "a", comparison: "identical" }),
-              makeEntry({ rel_path: "agents/b.md", name: "b", comparison: "divergent" }),
-              makeEntry({ rel_path: "skills/c/SKILL.md", name: "c", category: "skills", comparison: "no_baseline" }),
-              makeEntry({ rel_path: "commands/d.md", name: "d", category: "commands", comparison: "not_comparable" }),
-              makeEntry({ rel_path: "agents/e.md", name: "e", comparison: "unreadable", hash: null, lines: null }),
-            ],
-          }),
-        ],
-      }),
-    );
-    renderTab({ name: "fixture-proj" });
-
-    await waitFor(() => {
-      expect(screen.getByText("idéntico al baseline actual — override redundante")).toBeTruthy();
-      expect(screen.getByText("diverge del baseline actual")).toBeTruthy();
-      expect(screen.getByText("sin baseline (custom)")).toBeTruthy();
-      expect(screen.getByText("no comparable (render de plataforma)")).toBeTruthy();
-      expect(screen.getByText("ilegible (no se pudo comparar)")).toBeTruthy();
-    });
-  });
-
-  it("shows a lines delta only when both lines and baseline_lines are known", async () => {
-    mockFetchProjectOverrides.mockResolvedValue(
-      makeResponse({
-        platforms: [
-          makePlatform({
-            entries: [makeEntry({ lines: 25, baseline_lines: 20, comparison: "divergent" })],
-          }),
-        ],
-      }),
-    );
-    renderTab({ name: "fixture-proj" });
-
-    await waitFor(() => {
-      expect(screen.getByText("Δ +5 líneas")).toBeTruthy();
-    });
-  });
-});
-
-// ── Category grouping omits empty categories, shows a count ──────────────────
-
-describe("AgentsTabContent — category disclosures", () => {
-  it("shows a category header with a file count and omits empty categories", async () => {
-    mockFetchProjectOverrides.mockResolvedValue(
-      makeResponse({
-        platforms: [
-          makePlatform({
-            entries: [makeEntry({ rel_path: "agents/a.md", name: "a" }), makeEntry({ rel_path: "agents/b.md", name: "b" })],
-          }),
-        ],
-      }),
-    );
-    renderTab({ name: "fixture-proj" });
-
-    await waitFor(() => {
-      expect(screen.getByText("Agentes (2)")).toBeTruthy();
-      expect(screen.queryByText(/Skills \(/)).toBeNull();
-      expect(screen.queryByText(/Comandos \(/)).toBeNull();
-    });
-  });
-});
-
-// ── Read-only invariant (AC14 / I-A5) ─────────────────────────────────────────
-
-describe("AgentsTabContent — read-only (adr-007)", () => {
-  it("renders zero action buttons", async () => {
-    mockFetchProjectOverrides.mockResolvedValue(makeResponse());
-    renderTab({ name: "fixture-proj" });
-
-    await waitFor(() => {
-      expect(screen.getByText("Plataforma: claude")).toBeTruthy();
-    });
-
-    expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 });

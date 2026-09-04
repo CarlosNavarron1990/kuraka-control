@@ -346,6 +346,7 @@ export const ERROR_CODE = {
   BAD_REQUEST: "BAD_REQUEST",
   VAULT_UNREADABLE: "VAULT_UNREADABLE",
   FILE_TOO_LARGE: "FILE_TOO_LARGE",
+  PATH_FORBIDDEN: "PATH_FORBIDDEN", // S7b-D (was a literal local to routes/projects.ts)
 } as const;
 export type ErrorCode = (typeof ERROR_CODE)[keyof typeof ERROR_CODE];
 
@@ -357,3 +358,9 @@ export * from "./overrides.js";
 
 // ---- S7-C: Registry-path drift (header badge) -------------------------------------
 export * from "./registryPath.js";
+
+// ---- S7b-A: Project layer appends (jade agent-adjustment procedence) --------------
+export * from "./appends.js";
+
+// ---- S7b-D: Override-vs-baseline diff (gold, per-row expand) ---------------------
+export * from "./overrideDiff.js";

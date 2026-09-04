@@ -1,0 +1,54 @@
+{
+  "req": "REQ-20260903-S7b-capa-jade-append",
+  "branch": "feat/integration-s1-s9",
+  "baseline_sha": "f4e9b70",
+  "fase_3_9_preflight": {
+    "fecha": "2026-09-03",
+    "nota": "T7.1 -- los SEIS gates, uno por workspace. PRIMERA linea base del proyecto medida SIN --no-cache (PF-1 resuelto).",
+    "gates": {
+      "backend lint": {
+        "exit": 0
+      },
+      "backend typecheck": {
+        "exit": 0
+      },
+      "backend test": {
+        "exit": 0,
+        "tests": 741
+      },
+      "frontend lint": {
+        "exit": 0
+      },
+      "frontend typecheck": {
+        "exit": 0
+      },
+      "frontend test": {
+        "exit": 0,
+        "tests": 273
+      }
+    },
+    "baseline_red": [],
+    "deuda_conocida_que_NO_es_regresion": "orphan-negatives.py da exit 1 con 2 huerfanos preexistentes (backend/tests/ayllu-routes.test.ts y backend/src/repositories/boundedRead.test.ts, ambos fs.readFileSync neg=1 pos=0). Es FU-S7-3, alcance de ESTE ciclo. Un exit 1 de ese detector hoy NO es regresion."
+  },
+  "alcance": {
+    "story_A": "Mitad JADE en la pestana Agentes: .claude/project/agents/*.append.md, con la PROCEDENCIA (que RETRO/REQ originó cada ajuste).",
+    "story_B": "FU-S7-3: dar gemelo positivo a los 2 espias huerfanos.",
+    "story_C": "Cablear orphan-negatives.py como gate de Fase 5.",
+    "story_D": "Diff detallado de overrides, calculado en backend (domain puro). Anadida por el usuario en el gate de 1+2, ANTES del freeze.",
+    "story_E": "Render markdown en LayerPreview con react-markdown sin HTML crudo. Anadida por el usuario en el gate de 1+2."
+  },
+  "decision_usuario_agentes_propios": "FUERA. dbcanvas 4 agentes propios y clinica-dental README quedan excluidos: son agentes nuevos, no ajustes a un agente existente. FU-S7b-1.",
+  "pendiente_de_confirmar": "remark-gfm dentro o fuera (+18 paquetes). Medido: tablas en 5 de 36 ficheros, listas de tareas en 2. Recomendacion del orquestador: DENTRO. No bloquea: la Story B no depende de ello y el orden es B -> C -> E -> A -> D.",
+  "nueva_anomalia_entorno": "Colision de cache de npm (EEXIST en ~/.npm/_cacache) durante la medicion de dependencias; se rodeo con --cache aislado. Es familia PF-1 pero distinta causa: ya no es la propiedad de node_modules (resuelta), es la cache global de npm.",
+  "story_D_interrumpida": {
+    "causa": "El agente cayo por limite de sesion (HTTP 429, rate_limit, modelo claude-sonnet-5), no por defecto de codigo.",
+    "estado_verificado_por_el_orquestador": "ARBOL SANO, no hay que revertir. Gates: backend typecheck 0, lint 0, test 0 (784); frontend test 0 (291).",
+    "entregado_y_funcionando": "contracts/overrideDiff.ts, domain/overrideDiff.ts (91), repositories/overrideDiffReader.ts, services/overrideDiff.ts, ruta GET /projects/:name/overrides/diff cableada en projectAgents.ts:47 y usando el servicio en :67. Dependencia diff@^9.0.0 instalada y en el lock. ENDPOINT VERIFICADO EN VIVO: 200, 25.177 B, 33 ms, 1 hunk con lineas kind context/del/add sobre agents/story-refiner.md.",
+    "pendiente": [
+      "tests de los 4 modulos backend nuevos (no existe overrideDiff.test.ts)",
+      "frontend: <details> por fila divergente"
+    ],
+    "margen_LOC": "OverridesSection 268/300 (32 libres) · AppendsSection 297/300 (3) · projectAgents.ts 97/400",
+    "leccion": "El ultimo mensaje del agente ('now let's add the route') subestimaba lo hecho: la ruta YA estaba. Verificar el arbol vale mas que leer el ultimo mensaje de un run interrumpido."
+  }
+}

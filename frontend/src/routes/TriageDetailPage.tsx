@@ -7,6 +7,7 @@ import { AppShell } from "../components/AppShell.js";
 import { Badge } from "../components/Badge.js";
 import { RoutingBadge, severityVariant } from "../components/TriageCard.js";
 import { DocLevelActions, FindingRoutingControl, FindingDeferRejectControl, FindingApplyControl } from "../components/TriageActions.js";
+import { MarkdownBody } from "../lib/markdown.js";
 
 // ── Status badge helper ───────────────────────────────────────────────────────
 
@@ -192,6 +193,9 @@ function FindingsTable({ doc }: { doc: TriageDoc }) {
 }
 
 // ── Rationale block ───────────────────────────────────────────────────────────
+// Renders as markdown (REQ-20260903-S7b Story F) — `rationale` is raw md under
+// "## Decisions & rationale" (contracts/index.ts). Same security guarantees
+// as `LayerPreview`/`RetroTabContent`, shared via `lib/markdown.tsx`.
 
 function RationaleBlock({ rationale }: { rationale: string | null }) {
   if (rationale === null) return null;
@@ -201,22 +205,16 @@ function RationaleBlock({ rationale }: { rationale: string | null }) {
       <h2 className="text-base font-semibold" style={{ color: "var(--text)" }}>
         Decisions &amp; rationale
       </h2>
-      <pre
+      <MarkdownBody
         style={{
           background: "var(--surface-2)",
           border: "1px solid var(--border)",
           borderRadius: "var(--radius-card)",
           padding: "14px",
-          fontSize: "13px",
-          color: "var(--text-2)",
-          lineHeight: 1.6,
-          whiteSpace: "pre-wrap",
-          wordBreak: "break-word",
-          margin: 0,
         }}
       >
         {rationale}
-      </pre>
+      </MarkdownBody>
     </div>
   );
 }

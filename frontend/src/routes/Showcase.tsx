@@ -5,6 +5,22 @@ import { MetricCard } from "../components/MetricCard.js";
 import { ProjectCard } from "../components/ProjectCard.js";
 import { AgentCard } from "../components/AgentCard.js";
 import { NavItem } from "../components/NavItem.js";
+import { MarkdownBody } from "../lib/markdown.js";
+
+/** Sample `.md` body — table + code, per AC8 (tables/GFM + code use tokens too). */
+const MARKDOWN_SAMPLE = `# Example convention
+
+Body text uses \`var(--text-2)\`.
+
+| Rule | Applies to |
+| --- | --- |
+| Max 300 LOC | frontend components |
+| Max 400 LOC | backend files |
+
+\`\`\`ts
+export function example(): void {}
+\`\`\`
+`;
 
 /**
  * Showcase — Phase 6.8 visual smoke-test for the S12 design-system.
@@ -182,6 +198,19 @@ export function Showcase() {
             governance="framework"
           />
         </div>
+      </section>
+
+      {/* ── Markdown (LayerPreview .md-body, REQ-20260903-S7b-E AC8) ── */}
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold uppercase tracking-wide" style={{ color: "var(--text-3)" }}>
+          Markdown (LayerPreview)
+        </h2>
+        <MarkdownBody
+          className="p-4 rounded-lg"
+          style={{ background: "var(--surface)", border: "1px solid var(--border)" }}
+        >
+          {MARKDOWN_SAMPLE}
+        </MarkdownBody>
       </section>
 
       {/* ── NavItem ── */}
